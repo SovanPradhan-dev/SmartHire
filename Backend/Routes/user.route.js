@@ -6,11 +6,10 @@ import {
     googleLogin,
     googleCallback
 } from "../Controller/Auth.controller.js";
-
+import adminDasboard from ""
 const router = express.Router();
 
 router.get("/google", googleLogin);
-
 router.get("/google/callback", googleCallback);
 
 router.post("/signup", async (req, res) => {
