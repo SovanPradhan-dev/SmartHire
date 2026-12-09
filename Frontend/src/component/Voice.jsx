@@ -1,9 +1,33 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BarChart3,
+  BookOpen,
+  Camera,
+  CameraOff,
+  Check,
+  CheckCircle2,
+  Clock3,
+  Headphones,
+  Keyboard,
+  Lightbulb,
+  LoaderCircle,
+  Mic,
+  MicOff,
+  Pause,
+  Play,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Volume2,
+} from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_BACKEND_URL || "http://localhost:3000";
-
-const MAX_TIME_PER_QUESTION = 60; // seconds
 const TOPICS = [
   "All topics",
   "JavaScript",
@@ -11,1003 +35,1154 @@ const TOPICS = [
   "Node.js",
   "Databases",
   "Web Security",
+  "CSS",
+  "Web APIs",
+  "Authentication",
 ];
 const DIFFICULTIES = [
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
+  { value: "easy", label: "Easy", hint: "Build confidence" },
+  { value: "medium", label: "Medium", hint: "Go deeper" },
+  { value: "hard", label: "Hard", hint: "Challenge yourself" },
 ];
+const QUESTION_COUNTS = [3, 5, 7, 10];
+const ANSWER_TIMES = [45, 60, 90];
+const BASE_BUTTON =
+  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
-const DIFFICULTY_LABELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
-const DIFFICULTY_COLORS = {
-  easy: "text-emerald-400 border-emerald-500/30",
-  medium: "text-amber-400 border-amber-500/30",
-  hard: "text-rose-400 border-rose-500/30",
-};
+function getAuthHeaders() {
+  const token = localStorage.getItem("token");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
-/* ------------------------------------------------------------------ */
-/*  ERROR BOUNDARY – prevents silent blank pages                      */
-/* ------------------------------------------------------------------ */
-class ErrorBoundary extends React.Component {
-  state = { hasError: false, error: null, info: null };
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
-  componentDidCatch(error, errorInfo) {
-    this.setState({ info: errorInfo });
-    console.error("VoiceInterview error:", error, errorInfo);
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-gray-950 text-white flex flex-col items-center justify-center p-6">
-          <div className="max-w-lg w-full p-8 rounded-xl bg-black border border-rose-500/30 text-center">
-            <h2 className="text-xl font-bold text-rose-400 mb-2">Something went wrong</h2>
-            <p className="text-gray-400 mb-4 text-sm">
-              {this.state.error?.message || "Unknown error"}
-            </p>
-            <button
-              onClick={() => this.setState({ hasError: false, error: null })}
-              className="px-6 py-2 rounded bg-green-600 text-white font-bold hover:bg-green-700 transition-all"
-            >
-              Try Again
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
+function formatTime(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function OptionButton({ active, children, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+        active
+          ? "border-green-500 bg-green-500/10 text-green-300"
+          : "border-gray-700 bg-gray-950/60 text-gray-400 hover:border-gray-500 hover:text-white"
+      }`}
+    >
+      {children}
+    </button>
+  );
 }
 
 export default function VoiceInterview() {
-  /* ------------------------------------------------------------------ */
-  /*  PHASES: config -> loading -> active -> feedback -> results        */
-  /* ------------------------------------------------------------------ */
-  const [phase, setPhase] = useState("config"); // config | loading | active | feedback | results
+  const [phase, setPhase] = useState("setup");
   const [config, setConfig] = useState({
     topic: "All topics",
     difficulty: "easy",
     questionCount: 5,
+    answerTime: 60,
   });
-
-  /* ------------------------------------------------------------------ */
-  /*  INTERVIEW STATE                                                   */
-  /* ------------------------------------------------------------------ */
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [transcript, setTranscript] = useState("");
+  const [answerText, setAnswerText] = useState("");
   const [answers, setAnswers] = useState([]);
+  const [timeLeft, setTimeLeft] = useState(config.answerTime);
+  const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(MAX_TIME_PER_QUESTION);
-  const [currentScore, setCurrentScore] = useState(null);
-  const [currentFeedback, setCurrentFeedback] = useState(null);
-  const [totalScore, setTotalScore] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [error, setError] = useState(null);
-  const [cameraReady, setCameraReady] = useState(false);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [error, setError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("idle");
+  const [faceTracking, setFaceTracking] = useState("off");
+  const [faceMessage, setFaceMessage] = useState("");
+  const [faceCount, setFaceCount] = useState(0);
+  const [faceBox, setFaceBox] = useState(null);
 
-  /* ------------------------------------------------------------------ */
-  /*  REFS                                                              */
-  /* ------------------------------------------------------------------ */
   const recognitionRef = useRef(null);
-  const synthRef = useRef(window.speechSynthesis);
-  const utteranceRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const analyserRef = useRef(null);
-  const dataArrayRef = useRef(null);
-  const animationRef = useRef(null);
-  const timerRef = useRef(null);
-  const silenceTimerRef = useRef(null);
+  const listeningRef = useRef(false);
+  const evaluatingRef = useRef(false);
+  const speechRef = useRef(null);
+  const answerRef = useRef(answerText);
   const videoRef = useRef(null);
-  const canvasRef = useRef(null);
-  const questionsLoadedRef = useRef(false);
+  const streamRef = useRef(null);
+  const detectorRef = useRef(null);
+  const trackingFrameRef = useRef(null);
+  const trackingGenerationRef = useRef(0);
+  const lastVideoTimeRef = useRef(-1);
+  const currentQuestion = questions[currentIndex];
+  const scoreTotal = answers.reduce((sum, answer) => sum + answer.score, 0);
+  const averageScore = answers.length ? (scoreTotal / answers.length).toFixed(1) : "0.0";
+  const progress = questions.length ? ((currentIndex + 1) / questions.length) * 100 : 0;
+  const overallProgress = questions.length
+    ? (answers.length / questions.length) * 100
+    : 0;
+  const faceGuidance =
+    faceTracking === "loading"
+      ? "Starting the local face tracker…"
+      : faceTracking === "error"
+        ? faceMessage
+        : faceCount === 0
+          ? "Move into the camera frame"
+          : faceCount > 1
+            ? "Only one person should be in frame"
+            : !faceBox
+              ? "Finding your position…"
+              : faceBox.width / faceBox.imageWidth < 0.16
+                ? "Move a little closer to the camera"
+                : faceBox.width / faceBox.imageWidth > 0.62
+                  ? "Move a little farther from the camera"
+                  : (faceBox.originX + faceBox.width / 2) / faceBox.imageWidth < 0.35 ||
+                      (faceBox.originX + faceBox.width / 2) / faceBox.imageWidth > 0.65
+                    ? "Center yourself in the frame"
+                    : "Good framing — face centered";
 
-  /* ------------------------------------------------------------------ */
-  /*  SPEECH RECOGNITION SETUP                                          */
-  /* ------------------------------------------------------------------ */
+  const stopFaceTracking = useCallback(() => {
+    trackingGenerationRef.current += 1;
+    if (trackingFrameRef.current !== null) {
+      cancelAnimationFrame(trackingFrameRef.current);
+      trackingFrameRef.current = null;
+    }
+    detectorRef.current?.close();
+    detectorRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    lastVideoTimeRef.current = -1;
+    setFaceTracking("off");
+    setFaceMessage("");
+    setFaceCount(0);
+    setFaceBox(null);
+  }, []);
+
+  useEffect(() => {
+    answerRef.current = answerText;
+  }, [answerText]);
+
   useEffect(() => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError("Speech recognition is not supported in this browser.");
-      return;
-    }
+    if (!SpeechRecognition) return undefined;
 
     const recognition = new SpeechRecognition();
     recognition.lang = "en-US";
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
-
     recognition.onresult = (event) => {
-      let finalText = "";
-      let interimText = "";
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalText += transcript;
-        } else {
-          interimText += transcript;
-        }
-      }
-
-      setTranscript((prev) => {
-        const combined = (prev + " " + finalText + interimText).trim();
-        return combined;
-      });
-
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = setTimeout(() => {
-        if (!isSpeaking && transcript.trim().length > 0) {
-          handleSubmitAnswer();
-        }
-      }, 3000);
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript || "")
+        .join(" ")
+        .trim();
+      setAnswerText(transcript);
     };
-
     recognition.onerror = (event) => {
-      console.error("Speech recognition error:", event.error);
+      listeningRef.current = false;
+      setIsListening(false);
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setError("Microphone access was denied. Please allow microphone access and retry.");
-        setIsListening(false);
+        setError("Microphone access was denied. Allow it in your browser or type your answer instead.");
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+        setError("Voice capture stopped unexpectedly. You can continue by typing your answer.");
       }
     };
-
     recognition.onend = () => {
-      if (isListening && !isSpeaking) {
-        recognitionRef.current?.start();
-      }
+      listeningRef.current = false;
+      setIsListening(false);
     };
-
     recognitionRef.current = recognition;
-  }, [isSpeaking, transcript]);
-
-  /* ------------------------------------------------------------------ */
-  /*  TEXT-TO-SPEECH                                                    */
-  /* ------------------------------------------------------------------ */
-  const speak = useCallback((text) => {
-    return new Promise((resolve) => {
-      if (!window.speechSynthesis) {
-        resolve();
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "en-US";
-      utterance.rate = 0.95;
-      utterance.pitch = 1;
-      utteranceRef.current = utterance;
-
-      utterance.onstart = () => {
-        setIsSpeaking(true);
-      };
-      utterance.onend = () => {
-        setIsSpeaking(false);
-        resolve();
-      };
-      utterance.onerror = () => {
-        setIsSpeaking(false);
-        resolve();
-      };
-
-      window.speechSynthesis.speak(utterance);
-    });
-  }, []);
-
-  /* ------------------------------------------------------------------ */
-  /*  AUDIO VISUALIZER (Web Audio API)                                  */
-  /* ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (!canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
-
-    let draw;
-    const renderFrame = () => {
-      if (!analyserRef.current) return;
-      const bufferLength = analyserRef.current.frequencyBinCount;
-      const dataArray = dataArrayRef.current;
-      analyserRef.current.getByteFrequencyData(dataArray);
-
-      const width = canvas.width;
-      const height = canvas.height;
-      ctx.clearRect(0, 0, width, height);
-
-      const barWidth = (width / bufferLength) * 2.5;
-      let barHeight;
-      let x = 0;
-
-      for (let i = 0; i < bufferLength; i++) {
-        barHeight = dataArray[i] / 2;
-        const r = 100 + (i * (255 / bufferLength));
-        const g = 255 - i;
-        const b = 100;
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.fillRect(x, height - barHeight / 2, barWidth, barHeight / 2);
-        x += barWidth + 2;
-      }
-
-      animationRef.current = requestAnimationFrame(renderFrame);
-    };
-
-    draw = renderFrame;
-    animationRef.current = requestAnimationFrame(draw);
 
     return () => {
-      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      listeningRef.current = false;
+      recognition.stop();
     };
   }, []);
 
-  const initAudioVisualizer = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const analyser = audioCtx.createAnalyser();
-      const microphone = audioCtx.createMediaStreamSource(stream);
-      microphone.connect(analyser);
-
-      analyser.fftSize = 256;
-      const bufferLength = analyser.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
-
-      audioCtxRef.current = audioCtx;
-      analyserRef.current = analyser;
-      dataArrayRef.current = dataArray;
-    } catch (err) {
-      console.warn("Audio visualizer unavailable:", err.message);
-    }
-  };
-
-  const stopAudioVisualizer = () => {
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close();
-      audioCtxRef.current = null;
-    }
-    analyserRef.current = null;
-    dataArrayRef.current = null;
-  };
-
-  /* ------------------------------------------------------------------ */
-  /*  WEBCAM                                                            */
-  /* ------------------------------------------------------------------ */
   useEffect(() => {
-    const startCamera = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        setCameraReady(true);
-      } catch (err) {
-        console.warn("Camera unavailable:", err.message);
-        setCameraReady(false);
-      }
-    };
-
-    startCamera();
-
-    return () => {
-      const stream = videoRef.current?.srcObject;
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-        if (videoRef.current) videoRef.current.srcObject = null;
-      }
-    };
-  }, []);
-
-  /* ------------------------------------------------------------------ */
-  /*  TIMER                                                             */
-  /* ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (!isListening || isSpeaking) return;
-
-    timerRef.current = setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          handleSubmitAnswer();
-          return 0;
-        }
-        return t - 1;
-      });
+    if (phase !== "active" || isTimerPaused || timeLeft <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setTimeLeft((remaining) => Math.max(remaining - 1, 0));
     }, 1000);
+    return () => window.clearInterval(timer);
+  }, [phase, isTimerPaused, timeLeft]);
 
-    return () => clearInterval(timerRef.current);
-  }, [isListening, isSpeaking]);
+  useEffect(() => {
+    if (phase === "active" && timeLeft === 0 && listeningRef.current) {
+      recognitionRef.current?.stop();
+    }
+  }, [phase, timeLeft]);
 
-  /* ------------------------------------------------------------------ */
-  /*  FETCH QUESTIONS                                                   */
-  /* ------------------------------------------------------------------ */
-  const loadQuestions = async () => {
-    setPhase("loading");
-    setError(null);
+  useEffect(() => {
+    if (phase !== "results" || saveStatus !== "idle") return undefined;
+    let active = true;
+    setSaveStatus("saving");
+    axios
+      .patch(
+        `${API_BASE}/inter/submit`,
+        {
+          answers: answers.map(({ questionId, answer }) => ({ questionId, answer })),
+        },
+        { headers: getAuthHeaders() }
+      )
+      .then(() => {
+        if (active) setSaveStatus("saved");
+      })
+      .catch(() => {
+        if (active) setSaveStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [phase, saveStatus, scoreTotal, answers]);
+
+  useEffect(
+    () => () => {
+      recognitionRef.current?.stop();
+      window.speechSynthesis?.cancel();
+    },
+    []
+  );
+
+  useEffect(
+    () => () => {
+      trackingGenerationRef.current += 1;
+      if (trackingFrameRef.current !== null) {
+        cancelAnimationFrame(trackingFrameRef.current);
+      }
+      detectorRef.current?.close();
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    },
+    []
+  );
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream || video.srcObject === stream) return;
+    video.srcObject = stream;
+    video.play().catch(() => {
+      if (faceTracking === "tracking") {
+        stopFaceTracking();
+        setFaceTracking("error");
+        setFaceMessage("The camera preview stopped. Enable face tracking again to retry.");
+      }
+    });
+  }, [phase, faceTracking, stopFaceTracking]);
+
+  const stopListening = useCallback(() => {
+    listeningRef.current = false;
+    setIsListening(false);
+    recognitionRef.current?.stop();
+  }, []);
+
+  const startFaceTracking = async () => {
+    if (faceTracking === "loading" || faceTracking === "tracking") return;
+    const generation = trackingGenerationRef.current + 1;
+    trackingGenerationRef.current = generation;
+    setFaceTracking("loading");
+    setFaceMessage("");
 
     try {
-      const res = await axios.get(`${API_BASE}/inter/getques`);
-      let all = res.data || [];
-
-      // Filter by topic / difficulty (client-side; endpoint returns random sample)
-      if (config.topic !== "All topics") {
-        all = all.filter((q) => q.topic === config.topic);
-      }
-      if (config.difficulty && config.difficulty !== "easy") {
-        all = all.filter((q) => q.difficulty === config.difficulty);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera access requires a secure browser connection.");
       }
 
-      // Fallback: if filter leaves too few, relax the filters
-      if (all.length < config.questionCount) {
-        all = res.data || [];
-        if (config.topic !== "All topics") {
-          all = all.filter((q) => q.topic === config.topic);
-        }
-      }
-      if (all.length < config.questionCount) {
-        all = res.data || [];
-      }
-
-      const selected = all
-        .sort(() => 0.5 - Math.random())
-        .slice(0, config.questionCount);
-
-      if (selected.length === 0) {
-        setError("No questions available for the selected criteria.");
-        setPhase("config");
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+        },
+      });
+      if (generation !== trackingGenerationRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
         return;
       }
 
-      setQuestions(selected);
-      questionsLoadedRef.current = true;
-      setPhase("active");
-    } catch (err) {
-      setError("Failed to load interview questions. Is the backend running?");
-      setPhase("config");
-    }
-  };
+      streamRef.current = stream;
+      const video = videoRef.current;
+      if (!video) throw new Error("The camera preview is unavailable.");
+      video.srcObject = stream;
+      await video.play();
 
-  /* ------------------------------------------------------------------ */
-  /*  RECORDING CONTROLS                                                */
-  /* ------------------------------------------------------------------ */
-  const startListening = () => {
-    setTranscript("");
-    setTimeLeft(MAX_TIME_PER_QUESTION);
-    setCurrentScore(null);
-    setCurrentFeedback(null);
-    setIsListening(true);
-    try {
-      recognitionRef.current?.start();
-    } catch (err) {
-      console.warn("Recognition start failed:", err);
-    }
-  };
+      const { FaceDetector, FilesetResolver } = await import("@mediapipe/tasks-vision");
+      const visionFiles = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm"
+      );
+      if (generation !== trackingGenerationRef.current) return;
 
-  const stopListening = () => {
-    setIsListening(false);
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
-    clearTimeout(silenceTimerRef.current);
-    clearInterval(timerRef.current);
-  };
-
-  const pauseResume = () => {
-    if (isListening) stopListening();
-    else startListening();
-  };
-
-  /* ------------------------------------------------------------------ */
-  /*  SUBMIT / SKIP                                                     */
-  /* ------------------------------------------------------------------ */
-  const handleSubmitAnswer = async () => {
-    stopListening();
-
-    const currentQ = questions[currentIndex];
-    if (!currentQ) return;
-
-    const answerText = transcript.trim() || "No answer given";
-
-    try {
-      const res = await axios.post(`${API_BASE}/inter/evaluate`, {
-        questionId: currentQ._id,
-        answer: answerText,
-      });
-
-      const result = res.data.data || {};
-      const score = result.score || 0;
-      const feedback = result.feedback || "No feedback";
-
-      setCurrentScore(score);
-      setCurrentFeedback(feedback);
-
-      const newAnswers = [
-        ...answers,
-        {
-          question: currentQ.question,
-          answer: answerText,
-          score,
-          feedback,
-          keywords: result.matchedKeywords || [],
-          correctAnswer: result.correctAnswer || "",
+      const detector = await FaceDetector.createFromOptions(visionFiles, {
+        baseOptions: {
+          modelAssetPath: `${import.meta.env.BASE_URL}models/blaze_face_short_range.tflite`,
         },
-      ];
-      setAnswers(newAnswers);
-      setTotalScore((prev) => prev + score);
+        runningMode: "VIDEO",
+        minDetectionConfidence: 0.6,
+      });
+      if (generation !== trackingGenerationRef.current) {
+        detector.close();
+        return;
+      }
 
-      setPhase("feedback");
-    } catch (err) {
-      setError("Failed to evaluate your answer.");
-      setPhase("config");
+      detectorRef.current = detector;
+      setFaceTracking("tracking");
+
+      const detectFrame = () => {
+        if (generation !== trackingGenerationRef.current) return;
+        const activeVideo = videoRef.current;
+        if (
+          activeVideo &&
+          activeVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+          activeVideo.currentTime !== lastVideoTimeRef.current
+        ) {
+          try {
+            const result = detector.detectForVideo(activeVideo, performance.now());
+            const detections = result.detections || [];
+            const box = detections[0]?.boundingBox;
+            setFaceCount(detections.length);
+            setFaceBox(
+              box
+                ? {
+                    ...box,
+                    imageWidth: activeVideo.videoWidth,
+                    imageHeight: activeVideo.videoHeight,
+                  }
+                : null
+            );
+            lastVideoTimeRef.current = activeVideo.currentTime;
+          } catch {
+            if (generation === trackingGenerationRef.current) {
+              stopFaceTracking();
+              setFaceTracking("error");
+              setFaceMessage("Face tracking stopped unexpectedly. Enable it again to retry.");
+            }
+            return;
+          }
+        }
+        trackingFrameRef.current = requestAnimationFrame(detectFrame);
+      };
+
+      trackingFrameRef.current = requestAnimationFrame(detectFrame);
+    } catch (trackingError) {
+      if (generation !== trackingGenerationRef.current) return;
+      const message =
+        trackingError.name === "NotAllowedError" || trackingError.name === "PermissionDeniedError"
+          ? "Camera permission was denied. Allow camera access in your browser and retry."
+          : trackingError.name === "NotFoundError"
+            ? "No camera was found. Connect a camera or continue without face tracking."
+            : "Could not start face tracking. Check camera access and your internet connection, then retry.";
+      stopFaceTracking();
+      setFaceTracking("error");
+      setFaceMessage(message);
     }
-  };
-
-  const handleSkip = () => {
-    stopListening();
-
-    const currentQ = questions[currentIndex];
-    if (!currentQ) return;
-
-    const newAnswers = [
-      ...answers,
-      {
-        question: currentQ.question,
-        answer: "Skipped",
-        score: 0,
-        feedback: "Skipped",
-        keywords: [],
-        correctAnswer: currentQ.answer || "",
-      },
-    ];
-    setAnswers(newAnswers);
-    setPhase("feedback");
-  };
-
-  const goToNextQuestion = () => {
-    if (currentIndex >= questions.length - 1) {
-      setPhase("results");
-      return;
-    }
-    setCurrentIndex((prev) => prev + 1);
-    setPhase("active");
   };
 
   const startInterview = async () => {
-    await initAudioVisualizer();
-    await loadQuestions();
+    setPhase("loading");
+    setError("");
+    setSaveStatus("idle");
+    try {
+      const response = await axios.get(`${API_BASE}/inter/getques`, {
+        params: {
+          topic: config.topic,
+          difficulty: config.difficulty,
+          count: config.questionCount,
+        },
+      });
+      const loadedQuestions = Array.isArray(response.data) ? response.data : [];
+      if (!loadedQuestions.length) {
+        setError("No questions match those settings yet. Try another topic or difficulty.");
+        setPhase("setup");
+        return;
+      }
+      setQuestions(loadedQuestions);
+      setCurrentIndex(0);
+      setAnswers([]);
+      setAnswerText("");
+      setTimeLeft(config.answerTime);
+      setIsTimerPaused(false);
+      setPhase("active");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "Could not load interview questions. Check that the server is available and try again."
+      );
+      setPhase("setup");
+    }
+  };
+
+  const toggleListening = () => {
+    if (listeningRef.current) {
+      stopListening();
+      return;
+    }
+    setError("");
+    if (!recognitionRef.current) {
+      setError("Voice capture is not supported in this browser. You can still type your answer below.");
+      return;
+    }
+    try {
+      recognitionRef.current.start();
+      listeningRef.current = true;
+      setIsListening(true);
+    } catch {
+      setError("Voice capture is already active. Pause it before trying again.");
+    }
+  };
+
+  const readQuestionAloud = () => {
+    if (!window.speechSynthesis || !currentQuestion) {
+      setError("Question playback is not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(currentQuestion.question);
+    utterance.lang = "en-US";
+    utterance.rate = 0.95;
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    speechRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const evaluateCurrentAnswer = async (skipped = false) => {
+    if (evaluatingRef.current || !currentQuestion) return;
+    evaluatingRef.current = true;
+    stopListening();
+    window.speechSynthesis?.cancel();
+    setIsSpeaking(false);
+    setIsEvaluating(true);
+    setError("");
+    try {
+      const response = await axios.post(
+        `${API_BASE}/inter/evaluate`,
+        {
+          questionId: currentQuestion._id,
+          answer: skipped ? "" : answerRef.current,
+        },
+        { headers: getAuthHeaders() }
+      );
+      const result = response.data.data;
+      const evaluatedAnswer = {
+        questionId: currentQuestion._id,
+        question: currentQuestion.question,
+        topic: currentQuestion.topic,
+        answer: skipped ? "" : answerRef.current.trim(),
+        skipped,
+        score: result.score,
+        feedback: result.feedback,
+        matchedKeywords: result.matchedKeywords || [],
+        missingKeywords: result.missingKeywords || [],
+        correctAnswer: result.correctAnswer || "",
+      };
+      setAnswers((previous) => [...previous, evaluatedAnswer]);
+      setPhase("feedback");
+    } catch (requestError) {
+      setError(
+        requestError.response?.data?.message ||
+          "We couldn't evaluate that answer. Your response is still here—please try again."
+      );
+    } finally {
+      evaluatingRef.current = false;
+      setIsEvaluating(false);
+    }
+  };
+
+  const moveToNextQuestion = () => {
+    if (currentIndex + 1 >= questions.length) {
+      stopFaceTracking();
+      setPhase("results");
+      return;
+    }
+    setCurrentIndex((index) => index + 1);
+    setAnswerText("");
+    setTimeLeft(config.answerTime);
+    setIsTimerPaused(false);
+    setError("");
+    setPhase("active");
   };
 
   const restartInterview = () => {
     stopListening();
-    stopAudioVisualizer();
-    setPhase("config");
+    stopFaceTracking();
+    window.speechSynthesis?.cancel();
     setQuestions([]);
-    setCurrentIndex(0);
-    setTranscript("");
     setAnswers([]);
-    setIsListening(false);
-    setTimeLeft(MAX_TIME_PER_QUESTION);
-    setCurrentScore(null);
-    setCurrentFeedback(null);
-    setTotalScore(0);
-    setIsSpeaking(false);
-    setError(null);
-    questionsLoadedRef.current = false;
+    setCurrentIndex(0);
+    setAnswerText("");
+    setTimeLeft(config.answerTime);
+    setIsTimerPaused(false);
+    setError("");
+    setSaveStatus("idle");
+    setPhase("setup");
   };
 
-  /* ------------------------------------------------------------------ */
-  /*  AUTO-ADVANCE ON PHASE CHANGE                                      */
-  /* ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (phase === "active" && questionsLoadedRef.current && questions.length > 0) {
-      const currentQ = questions[currentIndex];
-      if (!currentQ) return;
+  const scoreLabel =
+    scoreTotal >= questions.length * 8
+      ? "Excellent work"
+      : scoreTotal >= questions.length * 6
+        ? "Strong progress"
+        : "Keep building";
+  const lastAnswer = answers[answers.length - 1];
 
-      const run = async () => {
-        await speak(currentQ.question);
-        startListening();
-      };
-      run();
-    }
-  }, [phase, currentIndex, questions, speak, questionsLoadedRef.current]);
-
-  /* ------------------------------------------------------------------ */
-  /*  CLEANUP                                                           */
-  /* ------------------------------------------------------------------ */
-  useEffect(() => {
-    return () => {
-      stopListening();
-      stopAudioVisualizer();
-      if (utteranceRef.current) {
-        window.speechSynthesis?.cancel();
-      }
-    };
-  }, []);
-
-  /* ------------------------------------------------------------------ */
-  /*  SUBMIT FINAL SCORE WHEN RESULTS PHASE IS REACHED                  */
-  /* ------------------------------------------------------------------ */
-  useEffect(() => {
-    if (phase !== "results") return;
-    const token = localStorage.getItem("token");
-    const submitScore = async () => {
-      try {
-        await axios.patch(
-          `${API_BASE}/inter/submit`,
-          { score: totalScore },
-          {
-            headers: { Authorization: `Bearer ${token || ""}` },
-          }
-        );
-      } catch (err) {
-        console.error("Failed to submit score:", err);
-      }
-    };
-    submitScore();
-  }, [phase, totalScore]);
-
-  /* ------------------------------------------------------------------ */
-  /*  HELPERS                                                           */
-  /* ------------------------------------------------------------------ */
-  const currentQuestion = questions[currentIndex];
-  const progress = questions.length
-    ? Math.round(((currentIndex + 1) / questions.length) * 100)
-    : 0;
-  const averageScore =
-    answers.length > 0
-      ? Math.round((totalScore / answers.length) * 10) / 10
-      : 0;
-  const difficultyClass = DIFFICULTY_COLORS[config.difficulty] || DIFFICULTY_COLORS.easy;
-
-  /* ================================================================== */
-  /*  RENDER                                                            */
-  /* ================================================================== */
-
-  /* ---------- CONFIG SCREEN ---------- */
-  if (phase === "config") {
-    return (
-      <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center p-6">
-        <div className="max-w-2xl w-full p-8 rounded-xl bg-black border border-gray-700 shadow-[0_0_25px_rgba(34,197,94,0.15)]">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-xl bg-green-500/20 flex items-center justify-center text-green-400">
-              🎤
-            </div>
-            <h1 className="text-3xl font-bold text-green-400">
-              AI Voice Interview
-            </h1>
-          </div>
-
-          <p className="text-gray-400 mb-8 text-center">
-            Configure your voice interview. Speak your answers naturally —
-            I&apos;ll listen, evaluate, and score every response.
-          </p>
-
-          <div className="space-y-5">
-            <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2 uppercase tracking-wider">
-                Topic
-              </label>
-              <div className="flex gap-2">
-                {TOPICS.map((topic) => (
-                  <button
-                    key={topic}
-                    onClick={() =>
-                      setConfig((prev) => ({ ...prev, topic }))
-                    }
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                      config.topic === topic
-                        ? "bg-green-500/20 border border-green-500 text-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]"
-                        : "bg-black border border-gray-700 text-gray-400 hover:border-green-500"
-                    }`}
-                  >
-                    {topic}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2 uppercase tracking-wider">
-                Difficulty
-              </label>
-              <div className="flex gap-2">
-                {DIFFICULTIES.map((d) => (
-                  <button
-                    key={d.value}
-                    onClick={() =>
-                      setConfig((prev) => ({ ...prev, difficulty: d.value }))
-                    }
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                      config.difficulty === d.value
-                        ? "bg-green-500/20 border border-green-500 text-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]"
-                        : "bg-black border border-gray-700 text-gray-400 hover:border-green-500"
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-gray-300 mb-2 uppercase tracking-wider">
-                Number of Questions
-              </label>
-              <div className="flex gap-2">
-                {[3, 5, 7, 10].map((count) => (
-                  <button
-                    key={count}
-                    onClick={() =>
-                      setConfig((prev) => ({ ...prev, questionCount: count }))
-                    }
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                      config.questionCount === count
-                        ? "bg-green-500/20 border border-green-500 text-green-400 shadow-[0_0_15px_rgba(34,197,94,0.4)]"
-                        : "bg-black border border-gray-700 text-gray-400 hover:border-green-500"
-                    }`}
-                  >
-                    {count}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-4">
-              <button
-                onClick={startInterview}
-                disabled={error !== null}
-                className={`w-full py-4 rounded-xl font-bold text-lg transition-all transform ${
-                  error !== null
-                    ? "bg-gray-800 text-gray-500 cursor-not-allowed"
-                    : "bg-green-600 text-white shadow-[0_0_25px_rgba(34,197,94,0.5)] hover:bg-green-700 hover:scale-[1.02]"
-                }`}
-              >
-                {error !== null ? "Fix configuration" : "🚀 Start Voice Interview"}
-              </button>
-            </div>
-
-            {error && (
-              <div className="mt-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-sm">
-                {error}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* ---------- LOADING SCREEN ---------- */
   if (phase === "loading") {
     return (
-      <div className="min-h-screen bg-gray-950 text-white flex flex-col items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-16 h-16 border-4 border-green-500 border-t-transparent rounded-full animate-spin"></div>
-          <h2 className="text-xl font-semibold text-green-400">Preparing your interview</h2>
-          <p className="text-gray-400 text-sm">
-            Fetching questions &nbsp;|&nbsp; Setting up voice recognition &nbsp;|&nbsp; Checking microphone
-          </p>
+      <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-gray-950 px-6 text-white">
+        <div className="text-center">
+          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-green-500/30 bg-green-500/10 text-green-400">
+            <LoaderCircle className="animate-spin" size={26} />
+          </div>
+          <h1 className="text-xl font-semibold">Building your practice set</h1>
+          <p className="mt-2 text-sm text-gray-500">Finding questions that match your settings…</p>
         </div>
-      </div>
+      </main>
     );
   }
 
-  /* ---------- ACTIVE INTERVIEW ---------- */
-  if (phase === "active") {
+  if (phase === "setup") {
     return (
-      <div className="min-h-screen bg-gray-950 text-white p-4">
-        <div className="max-w-4xl w-full mx-auto h-[calc(100vh-2rem)] flex flex-col gap-4">
-          {/* Header */}
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center text-green-400 font-bold">
-                Q
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-white">Voice Interview</h2>
-                <p className="text-xs text-gray-400">
-                  {currentIndex + 1} of {questions.length} &bull; {config.difficulty}
-                </p>
-              </div>
+      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6 lg:py-14">
+        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+          <section className="max-w-xl">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-green-400">
+              <Sparkles size={14} /> SmartHire practice studio
             </div>
-
-            <div className="flex items-center gap-2">
-              <span className={`px-3 py-1 rounded-full text-xs font-bold border ${difficultyClass}`}>
-                {DIFFICULTY_LABELS[config.difficulty]}
-              </span>
-              <button
-                onClick={pauseResume}
-                className="p-2 rounded-lg bg-black border border-gray-700 text-gray-300 hover:text-green-400 hover:border-green-500 transition-all"
-                title={isListening ? "Pause recording" : "Resume recording"}
-              >
-                {isListening ? "⏸" : "▶"}
-              </button>
-            </div>
-          </div>
-
-          {/* Progress bar */}
-          <div className="w-full h-2 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
-            <div
-              className="h-full bg-green-500 transition-all duration-1000"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          {/* Main content */}
-          <div className="flex-1 flex flex-col lg:flex-row gap-4">
-            {/* Left: Webcam + Audio visualizer */}
-            <div className="lg:w-1/3 flex flex-col gap-4">
-              <div className="flex-1 rounded-xl bg-black border border-gray-700 p-4 shadow-[0_0_20px_rgba(34,197,94,0.1)] relative overflow-hidden">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="w-full h-full object-cover rounded-xl"
-                />
-                {!cameraReady && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 rounded-xl">
-                    <span className="text-gray-500 text-sm">Camera not available</span>
-                  </div>
-                )}
-                <div className="absolute bottom-3 left-3 right-3 flex justify-between items-end">
-                  <span className="text-xs text-green-400 font-mono bg-black/60 px-2 py-1 rounded">
-                    🎥 Webcam
-                  </span>
-                  <span
-                    className={`text-xs font-mono px-2 py-1 rounded bg-black/60 ${
-                      isListening ? "text-emerald-400 animate-pulse" : "text-gray-500"
-                    }`}
-                  >
-                    🎙 {isListening ? "LIVE" : "IDLE"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="h-24 rounded-xl bg-black border border-gray-700 p-4 flex items-center justify-center">
-                <canvas ref={canvasRef} className="w-full h-full" />
-              </div>
-            </div>
-
-            {/* Right: Question + Transcript + Controls */}
-            <div className="flex-1 flex flex-col gap-4">
-              {/* Question card */}
-              <div className="flex-1 rounded-xl bg-black border border-gray-700 p-6 shadow-[0_0_25px_rgba(34,197,94,0.15)] relative overflow-hidden">
-                <div className="absolute top-0 right-0 p-4 opacity-20">
-                  <span className="text-6xl font-bold">💬</span>
-                </div>
-
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="w-8 h-8 rounded-full bg-green-600 flex items-center justify-center text-xs font-bold shadow-[0_0_15px_rgba(34,197,94,0.6)]">
-                    {currentIndex + 1}
-                  </div>
-                  <h3 className="text-lg font-semibold text-green-400">Question</h3>
-                </div>
-
-                <p className="text-2xl font-medium text-white leading-relaxed mb-6 italic">
-                  {currentQuestion?.question || "Loading question..."}
-                </p>
-
-                <div className="mt-4 pt-4 border-t border-gray-800/50 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500 uppercase tracking-wider">Time left</span>
-                    <span className={`text-lg font-mono font-bold ${
-                      timeLeft <= 10 ? "text-rose-400 animate-pulse" : "text-green-400"
-                    }`}>
-                      {timeLeft}s
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`text-xs font-medium ${
-                      isListening ? "text-emerald-400" : "text-gray-500"
-                    }`}>
-                      {isListening ? "🎤 Listening..." : "⏸ Paused"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Transcript */}
-              <div className="rounded-xl bg-black border border-gray-700 p-4 shadow-[0_0_20px_rgba(34,197,94,0.1)]">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-green-400 uppercase tracking-wider">Your answer (live)</h4>
-                  <span className="text-xs text-gray-500">
-                    {transcript.length} chars
-                  </span>
-                </div>
-                <div className="rounded-xl bg-black/40 p-3 border border-gray-800 min-h-[100px] text-gray-300 leading-relaxed">
-                  {transcript || (isListening ? "🎙 Speak now..." : "Press resume to start recording")}
-                </div>
-              </div>
-
-              {/* Controls */}
-              <div className="flex gap-3">
-                <button
-                  onClick={handleSubmitAnswer}
-                  disabled={!isListening}
-                  className="flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-4 rounded-xl font-bold shadow-[0_0_25px_rgba(16,185,129,0.4)] hover:scale-[1.02] transition-all disabled:opacity-50"
-                >
-                  {isListening ? "✓ Submit Answer" : "Resume to submit"}
-                </button>
-                <button
-                  onClick={handleSkip}
-                  className="px-6 py-4 rounded-xl border border-gray-700 text-gray-400 font-semibold hover:border-rose-500 hover:text-rose-400 transition-all"
-                >
-                  ⏭ Skip
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* ---------- FEEDBACK SCREEN ---------- */
-  if (phase === "feedback") {
-    return (
-      <div className="min-h-screen bg-gray-950 text-white flex flex-col items-center justify-center p-6">
-        <div className="max-w-xl w-full p-8 rounded-xl bg-black border border-gray-700 shadow-[0_0_25px_rgba(34,197,94,0.15)] text-center">
-          <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6 ${
-            currentScore >= 8
-              ? "bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.4)]"
-              : currentScore >= 5
-              ? "bg-amber-500/20 border border-amber-500/30 text-amber-400"
-              : "bg-rose-500/20 border border-rose-500/30 text-rose-400"
-          }`}>
-            {currentScore >= 8 ? "🎯" : currentScore >= 5 ? "👍" : "💡"}
-          </div>
-
-          <h2 className="text-2xl font-bold text-white mb-2">
-            {currentScore >= 8 ? "Excellent!" : currentScore >= 5 ? "Good job!" : "Keep practicing"}
-          </h2>
-
-          <div className="flex items-center justify-center gap-4 mb-6">
-            <span className="text-4xl font-bold text-white">{currentScore}</span>
-            <span className="text-lg text-gray-400">/ 10</span>
-          </div>
-
-          <div className="mb-8 p-4 rounded-xl bg-gray-950 border border-gray-800 text-left">
-            <p className="text-sm font-semibold text-green-400 mb-2 uppercase tracking-wider">Feedback</p>
-            <p className="text-gray-300">{currentFeedback}</p>
-          </div>
-
-          <button
-            onClick={goToNextQuestion}
-            className="w-full py-4 rounded-xl bg-green-600 text-white font-bold shadow-[0_0_25px_rgba(34,197,94,0.4)] hover:bg-green-700 hover:scale-[1.02] transition-all"
-          >
-            {currentIndex >= questions.length - 1 ? "🏁 Finish Interview" : "➡ Next Question"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  /* ---------- RESULTS SCREEN ---------- */
-  if (phase === "results") {
-    const token = localStorage.getItem("token");
-
-    useEffect(() => {
-      const submitScore = async () => {
-        try {
-          await axios.patch(
-            `${API_BASE}/inter/submit`,
-            { score: totalScore },
-            {
-              headers: { Authorization: `Bearer ${token || ""}` },
-            }
-          );
-        } catch (err) {
-          console.error("Failed to submit score:", err);
-        }
-      };
-      submitScore();
-    }, [totalScore, token]);
-
-    const grade =
-      totalScore >= questions.length * 8
-        ? "A+"
-        : totalScore >= questions.length * 6.5
-        ? "A"
-        : totalScore >= questions.length * 5
-        ? "B"
-        : totalScore >= questions.length * 3.5
-        ? "C"
-        : "D";
-
-    return (
-      <div className="min-h-screen bg-gray-950 text-white p-6">
-        <div className="max-w-4xl w-full mx-auto">
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
-            <div>
-              <h1 className="text-3xl font-bold text-white mb-1">Interview Complete 🏁</h1>
-              <p className="text-gray-400">Your voice interview results</p>
-            </div>
-            <div className={`px-4 py-2 rounded-xl font-bold text-xl border ${
-              totalScore >= questions.length * 6.5
-                ? "bg-emerald-500/20 border-emerald-500/30 text-emerald-400"
-                : "bg-rose-500/20 border-rose-500/30 text-rose-400"
-            }`}>
-              Grade: {grade}
-            </div>
-          </div>
-
-          {/* Score cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <div className="rounded-xl bg-black border border-gray-700 p-6">
-              <p className="text-sm text-gray-400 uppercase tracking-wider mb-2">Total Score</p>
-              <p className="text-3xl font-bold text-white">{totalScore}</p>
-              <p className="text-xs text-green-400 mt-2">out of {questions.length * 10}</p>
-            </div>
-            <div className="rounded-xl bg-black border border-gray-700 p-6">
-              <p className="text-sm text-gray-400 uppercase tracking-wider mb-2">Average</p>
-              <p className="text-3xl font-bold text-white">{averageScore}</p>
-              <p className="text-xs text-green-400 mt-2">per question</p>
-            </div>
-            <div className="rounded-xl bg-black border border-gray-700 p-6">
-              <p className="text-sm text-gray-400 uppercase tracking-wider mb-2">Questions</p>
-              <p className="text-3xl font-bold text-white">{answers.length}</p>
-              <p className="text-xs text-amber-400 mt-2">answered</p>
-            </div>
-          </div>
-
-          {/* Breakdown */}
-          <div className="rounded-xl bg-black border border-gray-700 p-6 shadow-[0_0_20px_rgba(34,197,94,0.1)]">
-            <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
-              <span>📋</span> Answer Breakdown
-            </h3>
-            <div className="space-y-3">
-              {answers.map((ans, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-gray-800 p-4 bg-black/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                >
-                  <div className="flex-1">
-                    <div className="flex justify-between mb-1">
-                      <span className="text-sm font-semibold text-gray-300">Q{idx + 1}</span>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                        ans.score >= 8 ? "bg-emerald-500/20 text-emerald-400" :
-                        ans.score >= 5 ? "bg-amber-500/20 text-amber-400" :
-                        "bg-rose-500/20 text-rose-400"
-                      }`}>
-                        {ans.score}/10
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-400 italic truncate max-w-[300px]">
-                      "{ans.question}"
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      {ans.answer.length > 100
-                        ? ans.answer.slice(0, 100) + "..."
-                        : ans.answer}
-                    </p>
-                  </div>
-                  <div className="text-right hidden lg:block">
-                    <p className="text-xs text-gray-500">Feedback</p>
-                    <p className="text-xs text-gray-400 italic">
-                      {ans.feedback}
-                    </p>
-                  </div>
+            <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+              Speak with confidence.
+              <span className="mt-1 block text-green-400">Grow with every answer.</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-7 text-gray-400">
+              A focused, low-pressure interview practice session. Answer by voice or
+              text, get instant concept-level feedback, and see exactly where to improve.
+            </p>
+            <div className="mt-9 grid gap-3 sm:grid-cols-3">
+              {[
+                { icon: Mic, title: "Voice or text", detail: "Choose what works for you" },
+                { icon: Target, title: "Useful feedback", detail: "See strengths and gaps" },
+                { icon: Clock3, title: "Your pace", detail: "Pause or use the timer" },
+              ].map(({ icon: Icon, title, detail }) => (
+                <div key={title} className="rounded-xl border border-gray-800 bg-gray-900/50 p-4">
+                  <Icon className="mb-3 text-green-400" size={18} />
+                  <p className="text-sm font-semibold text-gray-200">{title}</p>
+                  <p className="mt-1 text-xs leading-5 text-gray-500">{detail}</p>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
 
-          <div className="mt-8 flex gap-3">
-            <button
-              onClick={restartInterview}
-              className="flex-1 py-4 rounded-xl border border-gray-700 text-gray-300 font-semibold hover:border-green-500 hover:text-green-400 transition-all"
-            >
-              🔄 Retry Interview
-            </button>
-            <button
-              onClick={() => setPhase("config")}
-              className="px-8 py-4 rounded-xl bg-green-600 text-white font-bold shadow-[0_0_25px_rgba(34,197,94,0.4)] hover:bg-green-700 hover:scale-[1.02] transition-all"
-            >
-              ⚙ Change Settings
-            </button>
-          </div>
+          <section className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5 shadow-2xl shadow-black/30 sm:p-7">
+            <div className="mb-7 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Session setup</p>
+                <h2 className="mt-2 text-xl font-semibold">Make it yours</h2>
+              </div>
+              <div className="rounded-xl border border-green-500/20 bg-green-500/10 p-2.5 text-green-400">
+                <Headphones size={20} />
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <label className="text-sm font-medium text-gray-200">Choose a topic</label>
+                  <span className="text-xs text-gray-500">Pick one to focus</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {TOPICS.map((topic) => (
+                    <OptionButton
+                      key={topic}
+                      active={config.topic === topic}
+                      onClick={() => setConfig((value) => ({ ...value, topic }))}
+                    >
+                      {topic}
+                    </OptionButton>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-3 block text-sm font-medium text-gray-200">Difficulty</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {DIFFICULTIES.map(({ value, label, hint }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setConfig((current) => ({ ...current, difficulty: value }))}
+                      className={`rounded-lg border p-3 text-left transition ${
+                        config.difficulty === value
+                          ? "border-green-500/60 bg-green-500/10"
+                          : "border-gray-700 bg-gray-950/60 hover:border-gray-500"
+                      }`}
+                    >
+                      <span className={`block text-sm font-semibold ${config.difficulty === value ? "text-green-300" : "text-gray-300"}`}>
+                        {label}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-gray-500">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-3 block text-sm font-medium text-gray-200">Questions</label>
+                  <div className="flex gap-2">
+                    {QUESTION_COUNTS.map((count) => (
+                      <OptionButton
+                        key={count}
+                        active={config.questionCount === count}
+                        onClick={() => setConfig((value) => ({ ...value, questionCount: count }))}
+                      >
+                        {count}
+                      </OptionButton>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-3 block text-sm font-medium text-gray-200">Time per answer</label>
+                  <div className="flex gap-2">
+                    {ANSWER_TIMES.map((seconds) => (
+                      <OptionButton
+                        key={seconds}
+                        active={config.answerTime === seconds}
+                        onClick={() => setConfig((value) => ({ ...value, answerTime: seconds }))}
+                      >
+                        {seconds}s
+                      </OptionButton>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {error && (
+                <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-rose-300">
+                  {error}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={startInterview}
+                className={`${BASE_BUTTON} w-full bg-green-600 px-5 py-3.5 text-sm text-white shadow-lg shadow-green-950/40 hover:bg-green-500`}
+              >
+                Start practice <ArrowRight size={17} />
+              </button>
+              <p className="text-center text-xs text-gray-600">
+                <ShieldCheck className="mr-1 inline-block text-green-500" size={13} />
+                Microphone and camera are opt-in. Video is analyzed on your device and never uploaded.
+              </p>
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
     );
   }
 
-  return null;
+  if (phase === "active") {
+    const remainingPercent = (timeLeft / config.answerTime) * 100;
+    return (
+      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-6 text-white sm:px-6">
+        <div className="mx-auto max-w-5xl">
+          <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={restartInterview}
+                aria-label="Exit interview"
+                className="rounded-lg border border-gray-800 bg-gray-900 p-2 text-gray-400 transition hover:border-gray-600 hover:text-white"
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <div>
+                <p className="text-sm font-semibold">Voice interview</p>
+                <p className="mt-0.5 text-xs text-gray-500">
+                  {currentQuestion?.topic || config.topic} <span className="px-1">·</span> {config.difficulty}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-lg border border-gray-800 bg-gray-900 px-3 py-2">
+              <div className={`h-2 w-2 rounded-full ${isListening ? "animate-pulse bg-green-400" : "bg-gray-600"}`} />
+              <span className="text-xs font-medium text-gray-400">
+                {isListening ? "Listening" : "Ready when you are"}
+              </span>
+              <span className="h-4 border-l border-gray-700" />
+              <Clock3 size={15} className={timeLeft <= 10 ? "text-amber-400" : "text-gray-500"} />
+              <span className={`min-w-10 font-mono text-sm ${timeLeft <= 10 ? "text-amber-300" : "text-gray-200"}`}>
+                {formatTime(timeLeft)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsTimerPaused((paused) => !paused)}
+                disabled={timeLeft === 0}
+                aria-label={isTimerPaused ? "Resume timer" : "Pause timer"}
+                title={isTimerPaused ? "Resume timer" : "Pause timer"}
+                className="ml-1 rounded p-1 text-gray-500 transition hover:bg-gray-800 hover:text-green-300 disabled:opacity-40"
+              >
+                {isTimerPaused ? <Play size={14} /> : <Pause size={14} />}
+              </button>
+            </div>
+          </header>
+
+          <div className="mb-6">
+            <div className="mb-2 flex items-center justify-between text-xs text-gray-500">
+              <span>Question {currentIndex + 1} of {questions.length}</span>
+              <span>{Math.round(progress)}% through session</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-gray-800">
+              <div className="h-full rounded-full bg-green-500 transition-all" style={{ width: `${progress}%` }} />
+            </div>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+            <section className="flex min-h-[390px] flex-col rounded-2xl border border-gray-800 bg-gray-900/60 p-6 sm:p-8">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/5 px-3 py-1.5 text-xs font-medium text-green-300">
+                  <BookOpen size={14} /> Your question
+                </span>
+                <button
+                  type="button"
+                  onClick={readQuestionAloud}
+                  className={`${BASE_BUTTON} border border-gray-700 px-3 py-2 text-xs text-gray-300 hover:border-green-500/50 hover:text-green-300`}
+                >
+                  <Volume2 size={15} /> {isSpeaking ? "Playing…" : "Read aloud"}
+                </button>
+              </div>
+
+              <div className="my-auto py-10">
+                <p className="mb-4 text-xs font-semibold uppercase tracking-[0.15em] text-gray-600">
+                  Question {String(currentIndex + 1).padStart(2, "0")}
+                </p>
+                <h1 className="text-2xl font-semibold leading-relaxed tracking-tight text-gray-100 sm:text-3xl">
+                  {currentQuestion?.question}
+                </h1>
+              </div>
+
+              <div>
+                <div className="mb-2 flex justify-between text-xs text-gray-500">
+                  <span>{timeLeft === 0 ? "Time is up — submit when ready" : isTimerPaused ? "Timer paused" : "Time available"}</span>
+                  <span>{Math.round(remainingPercent)}%</span>
+                </div>
+                <div className="h-1 overflow-hidden rounded-full bg-gray-800">
+                  <div
+                    className={`h-full rounded-full transition-all ${timeLeft <= 10 ? "bg-amber-400" : "bg-green-500"}`}
+                    style={{ width: `${remainingPercent}%` }}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <section className="flex flex-col rounded-2xl border border-gray-800 bg-gray-900/60 p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-100">Your answer</h2>
+                  <p className="mt-1 text-xs text-gray-500">Speak naturally or type your response</p>
+                </div>
+                <span className="rounded-md bg-gray-800 px-2 py-1 text-[11px] text-gray-500">
+                  {answerText.trim().split(/\s+/).filter(Boolean).length} words
+                </span>
+              </div>
+
+              <textarea
+                value={answerText}
+                onChange={(event) => setAnswerText(event.target.value)}
+                maxLength={3000}
+                aria-label="Your interview answer"
+                placeholder={isListening ? "Listening… your words will appear here" : "Type your answer here, or tap the microphone to speak…"}
+                className="min-h-[205px] w-full flex-1 resize-y rounded-xl border border-gray-800 bg-gray-950/80 p-4 text-sm leading-6 text-gray-200 outline-none transition placeholder:text-gray-600 focus:border-green-500/60 focus:ring-2 focus:ring-green-500/10"
+              />
+              <div className="mt-2 flex justify-between text-[11px] text-gray-600">
+                <span>{isListening ? "Voice input active — you can edit the transcript" : "Up to 3,000 characters"}</span>
+                <span>{answerText.length}/3000</span>
+              </div>
+
+              {error && (
+                <div role="alert" className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2.5 text-xs leading-5 text-amber-200">
+                  {error}
+                </div>
+              )}
+
+              <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-2">
+                <button
+                  type="button"
+                  onClick={toggleListening}
+                  className={`${BASE_BUTTON} border px-4 py-3 text-sm ${
+                    isListening
+                      ? "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                      : "border-gray-700 bg-gray-800 text-gray-200 hover:border-green-500/40 hover:text-green-300"
+                  }`}
+                  aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                >
+                  {isListening ? <MicOff size={17} /> : <Mic size={17} />}
+                  <span className="hidden sm:inline">{isListening ? "Stop" : "Speak"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => evaluateCurrentAnswer(false)}
+                  disabled={isEvaluating}
+                  className={`${BASE_BUTTON} bg-green-600 px-4 py-3 text-sm text-white hover:bg-green-500`}
+                >
+                  {isEvaluating ? <LoaderCircle className="animate-spin" size={17} /> : <Send size={16} />}
+                  {isEvaluating ? "Reviewing…" : "Submit answer"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => evaluateCurrentAnswer(true)}
+                  disabled={isEvaluating}
+                  className={`${BASE_BUTTON} border border-gray-700 px-3 py-3 text-sm text-gray-400 hover:text-gray-200`}
+                  title="Skip this question"
+                >
+                  Skip
+                </button>
+              </div>
+              <div className="mt-4 rounded-xl border border-gray-800 bg-gray-950/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Camera size={17} className="mt-0.5 text-green-400" />
+                    <div>
+                      <p className="text-xs font-semibold text-gray-200">Optional face framing</p>
+                      <p className="mt-1 text-[11px] leading-5 text-gray-500">
+                        Checks that you are visible and centered. No identity or emotion analysis.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={faceTracking === "tracking" ? stopFaceTracking : startFaceTracking}
+                    disabled={faceTracking === "loading"}
+                    className={`${BASE_BUTTON} border border-gray-700 px-3 py-2 text-xs text-gray-300 hover:border-green-500/50 hover:text-green-300`}
+                  >
+                    {faceTracking === "loading" ? (
+                      <LoaderCircle className="animate-spin" size={14} />
+                    ) : faceTracking === "tracking" ? (
+                      <CameraOff size={14} />
+                    ) : (
+                      <Camera size={14} />
+                    )}
+                    {faceTracking === "loading"
+                      ? "Starting…"
+                      : faceTracking === "tracking"
+                        ? "Turn off"
+                        : faceTracking === "error"
+                          ? "Try again"
+                          : "Enable"}
+                  </button>
+                </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-lg border border-gray-800 bg-black">
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      muted
+                      playsInline
+                      className={`h-full w-full object-cover transition-opacity ${
+                        faceTracking === "tracking" ? "opacity-100" : "opacity-0"
+                      }`}
+                      style={{ transform: "scaleX(-1)" }}
+                    />
+                    {faceTracking !== "tracking" && (
+                      <div className="absolute inset-0 flex items-center justify-center text-gray-600">
+                        <CameraOff size={19} />
+                      </div>
+                    )}
+                    {faceTracking === "tracking" && faceBox && (
+                      <div
+                        aria-hidden="true"
+                        className="absolute rounded border-2 border-green-400 shadow-[0_0_12px_rgba(74,222,128,0.55)]"
+                        style={{
+                          left: `${100 - ((faceBox.originX + faceBox.width) / faceBox.imageWidth) * 100}%`,
+                          top: `${(faceBox.originY / faceBox.imageHeight) * 100}%`,
+                          width: `${(faceBox.width / faceBox.imageWidth) * 100}%`,
+                          height: `${(faceBox.height / faceBox.imageHeight) * 100}%`,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div aria-live="polite">
+                    <p className={`text-xs font-medium ${
+                      faceTracking === "error"
+                        ? "text-amber-300"
+                        : faceTracking === "tracking" && faceCount === 1
+                          ? "text-green-300"
+                          : "text-gray-400"
+                    }`}>
+                      {faceTracking === "off" ? "Camera is off" : faceGuidance}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-5 text-gray-600">
+                      {faceTracking === "tracking"
+                        ? `${faceCount} ${faceCount === 1 ? "face" : "faces"} detected · processed locally`
+                        : faceTracking === "error"
+                          ? "You can keep practicing without camera tracking."
+                          : "Camera starts only when you enable tracking."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-gray-600">
+                <Keyboard size={13} /> Voice unavailable? Typing works just as well.
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (phase === "feedback") {
+    const lastScore = lastAnswer?.score || 0;
+    return (
+      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          {faceTracking !== "off" && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+              <div className="flex items-center gap-3">
+                <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-lg border border-gray-800 bg-black">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="h-full w-full object-cover"
+                    style={{ transform: "scaleX(-1)" }}
+                  />
+                </div>
+                <div aria-live="polite">
+                  <p className="text-sm font-medium text-gray-200">
+                    {faceTracking === "tracking" ? faceGuidance : "Face tracking is starting"}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Camera stays on-device and is not recorded.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={stopFaceTracking}
+                className={`${BASE_BUTTON} border border-gray-700 px-3 py-2 text-xs text-gray-300 hover:border-rose-500/40 hover:text-rose-300`}
+              >
+                <CameraOff size={14} /> Turn off camera
+              </button>
+            </div>
+          )}
+          <div className="mb-6 flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">Question review</p>
+            <p className="text-xs text-gray-500">{currentIndex + 1} / {questions.length}</p>
+          </div>
+          <section className="rounded-2xl border border-gray-800 bg-gray-900/60 p-6 sm:p-8">
+            <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+              <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border text-2xl font-bold ${
+                lastScore >= 8
+                  ? "border-green-500/30 bg-green-500/10 text-green-300"
+                  : lastScore >= 5
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                    : "border-gray-700 bg-gray-800 text-gray-200"
+              }`}>
+                {lastScore}<span className="text-sm font-medium text-gray-500">/10</span>
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-medium text-green-300">{lastAnswer?.skipped ? "Question skipped" : lastScore >= 8 ? "Well explained" : lastScore >= 5 ? "Good foundation" : "A chance to learn"}</p>
+                <h1 className="mt-2 text-2xl font-semibold">{lastAnswer?.feedback}</h1>
+                <p className="mt-3 text-sm leading-6 text-gray-400">{lastAnswer?.question}</p>
+              </div>
+            </div>
+
+            {lastAnswer?.answer && (
+              <div className="mt-7 rounded-xl border border-gray-800 bg-gray-950/70 p-4">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">Your response</p>
+                <p className="text-sm leading-6 text-gray-300">{lastAnswer.answer}</p>
+              </div>
+            )}
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-green-500/15 bg-green-500/[0.04] p-4">
+                <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-green-300">
+                  <CheckCircle2 size={16} /> Concepts you covered
+                </div>
+                {lastAnswer?.matchedKeywords.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {lastAnswer.matchedKeywords.map((keyword) => (
+                      <span key={keyword} className="rounded-md bg-green-500/10 px-2 py-1 text-xs text-green-200">{keyword}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs leading-5 text-gray-500">Try naming the key ideas directly in your explanation.</p>
+                )}
+              </div>
+              <div className="rounded-xl border border-gray-800 bg-gray-950/50 p-4">
+                <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-300">
+                  <Lightbulb size={16} className="text-amber-300" /> Ideas to include
+                </div>
+                {lastAnswer?.missingKeywords.length ? (
+                  <div className="flex flex-wrap gap-2">
+                    {lastAnswer.missingKeywords.map((keyword) => (
+                      <span key={keyword} className="rounded-md bg-gray-800 px-2 py-1 text-xs text-gray-400">{keyword}</span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs leading-5 text-gray-500">You covered all the key concepts. Nice work.</p>
+                )}
+              </div>
+            </div>
+
+            {lastAnswer?.correctAnswer && (
+              <details className="group mt-5 rounded-xl border border-gray-800">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium text-gray-300">
+                  <span className="inline-flex items-center gap-2"><BookOpen size={15} className="text-green-400" /> See a sample answer</span>
+                  <span className="text-xs text-gray-600 group-open:hidden">Show</span>
+                  <span className="hidden text-xs text-gray-600 group-open:inline">Hide</span>
+                </summary>
+                <p className="border-t border-gray-800 px-4 py-4 text-sm leading-6 text-gray-400">
+                  {lastAnswer.correctAnswer}
+                </p>
+              </details>
+            )}
+
+            <div className="mt-7 flex items-center justify-between border-t border-gray-800 pt-5">
+              <div className="text-xs text-gray-500">
+                Session score <span className="ml-1 font-semibold text-gray-300">{scoreTotal} pts</span>
+              </div>
+              <button
+                type="button"
+                onClick={moveToNextQuestion}
+                className={`${BASE_BUTTON} bg-green-600 px-5 py-3 text-sm text-white hover:bg-green-500`}
+              >
+                {currentIndex + 1 === questions.length ? "View results" : "Next question"}
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6">
+      <div className="mx-auto max-w-4xl">
+        <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/5 px-3 py-1.5 text-xs font-semibold text-green-300">
+              <Award size={14} /> Practice complete
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{scoreLabel}</h1>
+            <p className="mt-2 text-sm text-gray-500">
+              You finished {answers.length} {config.topic === "All topics" ? "interview" : `${config.topic} practice`} questions.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-gray-800 bg-gray-900 px-3 py-2 text-xs">
+            {saveStatus === "saving" && <LoaderCircle className="animate-spin text-gray-400" size={14} />}
+            {saveStatus === "saved" && <Check size={14} className="text-green-400" />}
+            {saveStatus === "error" && <span className="text-amber-300">Not saved</span>}
+            {saveStatus === "idle" && <span className="text-gray-500">Saving score…</span>}
+            {saveStatus !== "idle" && saveStatus !== "error" && (
+              <span className={saveStatus === "saved" ? "text-green-300" : "text-gray-400"}>
+                {saveStatus === "saving" ? "Saving score…" : "Score saved"}
+              </span>
+            )}
+          </div>
+        </header>
+
+        <section className="grid gap-4 sm:grid-cols-3">
+          {[
+            { label: "Total score", value: `${scoreTotal}`, note: `out of ${questions.length * 10}`, icon: Award },
+            { label: "Average", value: averageScore, note: "out of 10 per answer", icon: BarChart3 },
+            { label: "Questions", value: `${answers.length}`, note: "completed", icon: CheckCircle2 },
+          ].map(({ label, value, note, icon: Icon }) => (
+            <div key={label} className="rounded-xl border border-gray-800 bg-gray-900/60 p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{label}</p>
+                <Icon size={17} className="text-green-400" />
+              </div>
+              <p className="text-3xl font-semibold">{value}</p>
+              <p className="mt-1 text-xs text-gray-500">{note}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="mt-6 rounded-xl border border-gray-800 bg-gray-900/60 p-5 sm:p-6">
+          <div className="mb-5 flex items-center justify-between">
+            <div>
+              <h2 className="font-semibold">Answer review</h2>
+              <p className="mt-1 text-xs text-gray-500">Your response and the concepts identified</p>
+            </div>
+            <div className="hidden items-center gap-2 text-xs text-gray-500 sm:flex">
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-gray-800">
+                <div className="h-full rounded-full bg-green-500" style={{ width: `${overallProgress}%` }} />
+              </div>
+              {Math.round(overallProgress)}%
+            </div>
+          </div>
+          <div className="space-y-3">
+            {answers.map((answer, index) => (
+              <details key={`${answer.question}-${index}`} className="group rounded-xl border border-gray-800 bg-gray-950/50">
+                <summary className="flex cursor-pointer list-none items-center gap-4 p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-800 bg-gray-900 text-xs font-semibold text-gray-400">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-gray-200">{answer.question}</span>
+                    <span className="mt-1 block text-xs text-gray-600">{answer.topic || "Interview question"}</span>
+                  </span>
+                  <span className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    answer.score >= 8
+                      ? "bg-green-500/10 text-green-300"
+                      : answer.score >= 5
+                        ? "bg-amber-500/10 text-amber-300"
+                        : "bg-gray-800 text-gray-400"
+                  }`}>
+                    {answer.skipped ? "Skipped" : `${answer.score}/10`}
+                  </span>
+                  <ArrowRight size={15} className="rotate-90 text-gray-600 transition group-open:rotate-[270deg]" />
+                </summary>
+                <div className="border-t border-gray-800 px-4 py-4 pl-[4.25rem]">
+                  {answer.answer && <p className="text-sm leading-6 text-gray-400">{answer.answer}</p>}
+                  <p className="mt-3 text-xs leading-5 text-gray-500">{answer.feedback}</p>
+                  {!!answer.matchedKeywords.length && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {answer.matchedKeywords.map((keyword) => (
+                        <span key={keyword} className="rounded bg-green-500/10 px-2 py-1 text-[11px] text-green-300">{keyword}</span>
+                      ))}
+                    </div>
+                  )}
+                  {answer.correctAnswer && (
+                    <details className="mt-3">
+                      <summary className="cursor-pointer text-xs font-medium text-gray-500 hover:text-green-300">Read sample answer</summary>
+                      <p className="mt-2 text-xs leading-5 text-gray-500">{answer.correctAnswer}</p>
+                    </details>
+                  )}
+                </div>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        {saveStatus === "error" && (
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-amber-300">
+            <p>Your session is complete, but the score could not be saved to your profile.</p>
+            <button
+              type="button"
+              onClick={() => setSaveStatus("idle")}
+              className="rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/10"
+            >
+              Retry save
+            </button>
+          </div>
+        )}
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={restartInterview}
+            className={`${BASE_BUTTON} flex-1 border border-gray-700 bg-gray-900 px-5 py-3.5 text-sm text-gray-200 hover:border-green-500/40 hover:text-green-300`}
+          >
+            <RotateCcw size={16} /> Practice again
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhase("setup")}
+            className={`${BASE_BUTTON} flex-1 bg-green-600 px-5 py-3.5 text-sm text-white hover:bg-green-500`}
+          >
+            <Sparkles size={16} /> Change session
+          </button>
+        </div>
+      </div>
+    </main>
+  );
 }
