@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-
 const Leaderboard = () => {
   const [data, setData] = useState([]);
-
+  const url = import.meta.env.VITE_BACKEND_URL;
   useEffect(() => {
     axios
-      .get("http://localhost:3000/api/leaderboard")
+      .get(`${url}/api/leaderboard`)
       .then((res) => setData(res.data))
       .catch((err) => console.error(err));
   }, []);
