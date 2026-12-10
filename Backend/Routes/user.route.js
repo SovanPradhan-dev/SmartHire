@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import {
     googleLogin,
     googleCallback
-} from "../Controller/Auth.controller.js";
+} from "../Controller/auth.controller.js";
 const router = express.Router();
 
 router.get("/google", googleLogin);
