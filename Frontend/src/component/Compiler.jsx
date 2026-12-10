@@ -22,7 +22,7 @@ import {
 /* ---------------------------------- config --------------------------------- */
 
 const API_URL =
-  import.meta.env.VITE_COMPILER_API || "http://localhost:3000/code/run";
+  import.meta.env.VITE_COMPILER_API || `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/code/run`;
 
 const LANGUAGES = [
   {

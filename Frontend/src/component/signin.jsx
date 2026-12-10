@@ -18,7 +18,7 @@ const Signin = () => {
   }, [searchParams]);
 
   const handleGoogleLogin = () => {
-    window.location.href = "http://localhost:3000/user/google";
+    window.location.href = `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/google`;
   };
 
   const handleSubmit = async (e) => {
@@ -26,7 +26,7 @@ const Signin = () => {
     setError("");
 
     try {
-      const res = await axios.post("http://localhost:3000/user/signin", {
+      const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/signin`, {
         email,
         password,
       });

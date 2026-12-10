@@ -26,7 +26,7 @@ const Profile = () => {
     }
 
     axios
-      .get("http://localhost:3000/user/profile", {
+      .get(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/profile`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
