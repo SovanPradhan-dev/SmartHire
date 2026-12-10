@@ -27,7 +27,7 @@ const AuthCallback = () => {
 
     // Hydrate user the same way email/password login does
     axios
-      .get(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/profile`, {
+      .get(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/profile`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {

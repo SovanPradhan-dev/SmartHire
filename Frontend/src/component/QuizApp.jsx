@@ -69,7 +69,7 @@ const QuizApp = () => {
     }
     setLoading(true);
     axios
-      .get(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/questions`, {
+      .get(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/api/questions`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
@@ -96,7 +96,7 @@ const QuizApp = () => {
     setLoading(true);
     setFetchError("");
     axios
-      .get(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/questions`, {
+      .get(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/api/questions`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
@@ -152,7 +152,7 @@ const QuizApp = () => {
     const token = localStorage.getItem("token");
     try {
       await axios.post(
-        `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/api/submit`,
+        `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/api/submit`,
         { score: finalScore },
         { headers: { Authorization: `Bearer ${token}` } }
       );

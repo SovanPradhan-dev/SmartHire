@@ -24,7 +24,7 @@ const Signup = () => {
   };
 
   const handleGoogleLogin = () => {
-    window.location.href = `${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/google`;
+    window.location.href = `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/google`;
   };
 
   // 🚀 Signup + Auto Login
@@ -33,14 +33,14 @@ const Signup = () => {
 
     try {
       // 1️⃣ Signup
-      await axios.post(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/signup`, {
+      await axios.post(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/signup`, {
         username,
         email,
         password,
       });
 
       // 2️⃣ Auto Signin
-      const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL || "http://localhost:3000"}/user/signin`, {
+      const res = await axios.post(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/signin`, {
         email,
         password,
       });

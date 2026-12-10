@@ -27,7 +27,7 @@ import {
   Volume2,
 } from "lucide-react";
 
-const API_BASE = import.meta.env.VITE_BACKEND_URL || "https://smarthire-wi52.onrender.com";
+const API_BASE = (import.meta.env.VITE_BACKEND_URL || "https://smarthire-wi52.onrender.com").replace(/\/$/, "");
 const TOPICS = [
   "All topics",
   "JavaScript",
