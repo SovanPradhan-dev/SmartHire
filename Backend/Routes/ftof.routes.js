@@ -1,6 +1,6 @@
 import express from "express";
 import mongoose from "mongoose";
-import auth from "../Middleware/auth.js";
+import auth from "../middleware/auth.js";
 import ftofmodel from "../Model/ftof.model.js";
 import Score from "../Model/score.model.js";
 

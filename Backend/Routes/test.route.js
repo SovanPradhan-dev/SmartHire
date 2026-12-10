@@ -1,6 +1,6 @@
 import express from "express";
 import Question from "../Model/test.model.js"; 
-import auth from "../Middleware/auth.js"; 
+import auth from "../middleware/auth.js"; 
 import Score from "../Model/score.model.js";  
 
 const router = express.Router();
