@@ -13,9 +13,6 @@ const Profile = () => {
       storedUser = null;
     }
 
-    // If cached user already has a picture, show it immediately,
-    // then refresh in background. Otherwise fetch fresh profile
-    // (handles users who logged in before picture support was added).
     if (storedUser?.picture) {
       setCurrUser(storedUser);
     }
@@ -34,7 +31,6 @@ const Profile = () => {
       .then((response) => {
         const fresh = response.data;
         setCurrUser(fresh);
-        // Refresh cache so Nav/ProfileMenu avatars pick up Google picture
         localStorage.setItem("user", JSON.stringify(fresh));
       })
       .catch((error) => {
@@ -48,70 +44,92 @@ const Profile = () => {
   const avatarUrl =
     currUser?.picture ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=0D8ABC&color=fff`;
+  const userInitials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="max-w-4xl mx-auto mt-10 p-6 bg-white rounded-xl shadow-lg">
-      <div className="flex flex-col md:flex-row items-center gap-6">
+    <div className="min-h-screen bg-[#050505] py-10 px-4">
+      <div className="max-w-4xl mx-auto">
         
-        {/* Profile Image */}
-        <img
-          src={avatarUrl}
-          alt={displayName}
-          className="w-32 h-32 rounded-full border-4 border-blue-500 object-cover"
-        />
-
-        {/* User Info */}
-        <div className="flex-1">
-          <h2 className="text-3xl font-bold">{displayName}</h2>
-          <p className="text-gray-600">B.Tech CSE (Data Science)</p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-            <div>
-              <span className="font-semibold">Email:</span>
-              <p>{currUser?.email}</p>
+        <div className="bg-[#0a0a0a] border border-gray-800 rounded-2xl p-8 shadow-[0_0_40px_rgba(0,0,0,0.6)]">
+          
+          <div className="flex flex-col md:flex-row items-center gap-8">
+            
+            <div className="flex items-center gap-3">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-cyan-500/20">
+                {userInitials}
+              </div>
+              <div className="flex-1">
+                <h2 className="text-2xl font-bold text-white">{displayName}</h2>
+                <p className="text-gray-400 text-sm">B.Tech CSE (Data Science)</p>
+              </div>
             </div>
 
-            <div>
-              <span className="font-semibold">Phone:</span>
-              <p>{currUser?.phone}</p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => {}}
+                className="px-6 py-2.5 rounded-xl font-bold text-white transition-all hover:scale-[1.02] shadow-[0_0_20px_rgba(34,211,238,0.4)] bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500"
+              >
+                Edit Profile
+              </button>
+              <button
+                className="px-6 py-2.5 rounded-xl font-bold text-gray-300 transition-all hover:bg-gray-800 bg-gray-800 border border-gray-700"
+              >
+                Change Password
+              </button>
             </div>
 
-            <div>
-              <span className="font-semibold">Quiz Score:</span>
-              <p>{currUser?.quizScore}</p>
-            </div>
+          </div>
 
-            <div>
-              <span className="font-semibold">Interviews Attended:</span>
-              <p>{currUser?.interviewsAttended}</p>
+          <div className="mt-10">
+            <h3 className="text-gray-300 text-sm font-semibold uppercase tracking-wider mb-6">
+              Account Statistics
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-[#0d0d0d] border border-gray-800 rounded-xl p-6 text-center">
+                <h3 className="text-2xl font-bold text-cyan-400 mb-1">{currUser?.interviewsAttended ?? 0}</h3>
+                <p className="text-gray-500 text-sm">Interviews Attended</p>
+              </div>
+
+              <div className="bg-[#0d0d0d] border border-gray-800 rounded-xl p-6 text-center">
+                <h3 className="text-2xl font-bold text-green-400 mb-1">{currUser?.quizScore ?? 0}</h3>
+                <p className="text-gray-500 text-sm">Quiz Score</p>
+              </div>
+
+              <div className="bg-[#0d0d0d] border border-gray-800 rounded-xl p-6 text-center">
+                <h3 className="text-2xl font-bold text-purple-400 mb-1">{currUser?.performanceRating ?? "N/A"}</h3>
+                <p className="text-gray-500 text-sm">Performance Rating</p>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Stats Section */}
-      <div className="grid grid-cols-3 gap-4 mt-8">
-        <div className="bg-blue-100 p-4 rounded-lg text-center">
-          <h3 className="text-xl font-bold">{currUser?.interviewsAttended}</h3>
-          <p>Mock Interviews</p>
-        </div>
+          <div className="mt-10 border-t border-gray-800 pt-8">
+            <h3 className="text-gray-300 text-sm font-semibold uppercase tracking-wider mb-6">
+              Account Details
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center text-cyan-400">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-300">Email</p>
+                  <p className="text-sm text-gray-500">{currUser?.email}</p>
+                </div>
+              </div>
 
-        <div className="bg-green-100 p-4 rounded-lg text-center">
-          <h3 className="text-xl font-bold">{currUser?.quizScore}</h3>
-          <p>Quiz Accuracy</p>
-        </div>
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center text-green-400">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-300">Phone</p>
+                  <p className="text-sm text-gray-500">{currUser?.phone || "Not provided"}</p>
+                </div>
+              </div>
+            </div>
+          </div>
 
-        <div className="bg-yellow-100 p-4 rounded-lg text-center">
-          <h3 className="text-xl font-bold">{currUser?.performanceRating}</h3>
-          <p>Performance Rating</p>
         </div>
-      </div>
-
-      {/* Edit Button */}
-      <div className="mt-6 text-center">
-        <button className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700">
-          Edit Profile
-        </button>
       </div>
     </div>
   );
