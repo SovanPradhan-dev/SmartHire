@@ -9,7 +9,7 @@ import Signup from "./component/signup.jsx";
 import ProtectedRoute from "./component/protectedroute.jsx";
 import Leaderboard from "./component/dashboard.jsx";
 import UploadPage from "./component/uploader.jsx";
-import ResultPage from "./component/Matchrerasult.jsx";
+import ResultPage from "./component/matchrerasult.jsx";
 import LandingPage from "./component/homepage.jsx";
 import About from "./pages/about";
 import Contact from "./pages/contact";
