@@ -58,6 +58,64 @@ function formatTime(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+function getEyePosition(landmarks) {
+  if (landmarks.length < 474) return null;
+  const horizontal = [
+    [33, 133, 468],
+    [362, 263, 473],
+  ].map(([first, second, iris]) => {
+    const minX = Math.min(landmarks[first].x, landmarks[second].x);
+    const width = Math.abs(landmarks[first].x - landmarks[second].x);
+    return width > 0 ? (landmarks[iris].x - minX) / width : null;
+  });
+  const vertical = [
+    [159, 145, 468],
+    [386, 374, 473],
+  ].map(([upper, lower, iris]) => {
+    const minY = Math.min(landmarks[upper].y, landmarks[lower].y);
+    const height = Math.abs(landmarks[upper].y - landmarks[lower].y);
+    return height > 0 ? (landmarks[iris].y - minY) / height : null;
+  });
+  if (horizontal.some((value) => value === null) || vertical.some((value) => value === null)) {
+    return null;
+  }
+  return {
+    x: horizontal.reduce((sum, value) => sum + value, 0) / horizontal.length,
+    y: vertical.reduce((sum, value) => sum + value, 0) / vertical.length,
+  };
+}
+
+function getFaceBounds(landmarks, imageWidth, imageHeight) {
+  const xs = landmarks.map((point) => point.x);
+  const ys = landmarks.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  return {
+    originX: minX * imageWidth,
+    originY: minY * imageHeight,
+    width: (maxX - minX) * imageWidth,
+    height: (maxY - minY) * imageHeight,
+    imageWidth,
+    imageHeight,
+  };
+}
+
+function getGazeGuidance(status, gazeState, calibrated, progress) {
+  if (status === "off") return "Enable monitoring to estimate gaze";
+  if (status === "loading") return "Waiting for camera and face landmarks";
+  if (status === "error") return "Gaze estimate unavailable";
+  if (gazeState === "away") return "Gaze appears away from your calibrated center";
+  if (gazeState === "centered") return "Gaze appears near your calibrated center";
+  if (gazeState === "no-face") return "Gaze estimate unavailable — no face detected";
+  if (gazeState === "multiple") return "Gaze estimate paused while multiple faces are present";
+  if (gazeState === "calibrating") return `Calibrating gaze… ${progress}/12`;
+  return calibrated
+    ? "Look toward the center of your screen"
+    : "Calibrate while looking at the screen center";
+}
+
 function OptionButton({ active, children, onClick }) {
   return (
     <button
@@ -97,6 +155,20 @@ export default function VoiceInterview() {
   const [faceMessage, setFaceMessage] = useState("");
   const [faceCount, setFaceCount] = useState(0);
   const [faceBox, setFaceBox] = useState(null);
+  const [gazeState, setGazeState] = useState("uncalibrated");
+  const [gazeCalibrated, setGazeCalibrated] = useState(false);
+  const [isCalibratingGaze, setIsCalibratingGaze] = useState(false);
+  const [calibrationProgress, setCalibrationProgress] = useState(0);
+  const [hasMonitored, setHasMonitored] = useState(false);
+  const [monitorStats, setMonitorStats] = useState({
+    gazeAwayEvents: 0,
+    gazeAwaySeconds: 0,
+    noFaceEvents: 0,
+    noFaceSeconds: 0,
+    multipleFaceEvents: 0,
+    tabAwayEvents: 0,
+    tabAwaySeconds: 0,
+  });
 
   const recognitionRef = useRef(null);
   const listeningRef = useRef(false);
@@ -109,6 +181,26 @@ export default function VoiceInterview() {
   const trackingFrameRef = useRef(null);
   const trackingGenerationRef = useRef(0);
   const lastVideoTimeRef = useRef(-1);
+  const lastDetectionAtRef = useRef(0);
+  const gazeBaselineRef = useRef(null);
+  const gazeSamplesRef = useRef([]);
+  const calibratingGazeRef = useRef(false);
+  const monitoringSessionRef = useRef(false);
+  const tabAwayRef = useRef({ startedAt: null, events: 0, seconds: 0 });
+  const monitorRef = useRef({
+    gazeAwayEvents: 0,
+    gazeAwaySeconds: 0,
+    noFaceEvents: 0,
+    noFaceSeconds: 0,
+    multipleFaceEvents: 0,
+    lastSampleAt: 0,
+    lastRenderAt: 0,
+    noFaceSince: null,
+    noFaceRecorded: false,
+    gazeAwaySince: null,
+    gazeAwayRecorded: false,
+    multipleFacesPresent: false,
+  });
   const currentQuestion = questions[currentIndex];
   const scoreTotal = answers.reduce((sum, answer) => sum + answer.score, 0);
   const averageScore = answers.length ? (scoreTotal / answers.length).toFixed(1) : "0.0";
@@ -135,6 +227,12 @@ export default function VoiceInterview() {
                       (faceBox.originX + faceBox.width / 2) / faceBox.imageWidth > 0.65
                     ? "Center yourself in the frame"
                     : "Good framing — face centered";
+  const gazeGuidance = getGazeGuidance(
+    faceTracking,
+    gazeState,
+    gazeCalibrated,
+    calibrationProgress
+  );
 
   const stopFaceTracking = useCallback(() => {
     trackingGenerationRef.current += 1;
@@ -148,6 +246,18 @@ export default function VoiceInterview() {
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     lastVideoTimeRef.current = -1;
+    lastDetectionAtRef.current = 0;
+    calibratingGazeRef.current = false;
+    setIsCalibratingGaze(false);
+    setMonitorStats({
+      gazeAwayEvents: monitorRef.current.gazeAwayEvents,
+      gazeAwaySeconds: Math.floor(monitorRef.current.gazeAwaySeconds),
+      noFaceEvents: monitorRef.current.noFaceEvents,
+      noFaceSeconds: Math.floor(monitorRef.current.noFaceSeconds),
+      multipleFaceEvents: monitorRef.current.multipleFaceEvents,
+      tabAwayEvents: tabAwayRef.current.events,
+      tabAwaySeconds: tabAwayRef.current.seconds,
+    });
     setFaceTracking("off");
     setFaceMessage("");
     setFaceCount(0);
@@ -157,6 +267,29 @@ export default function VoiceInterview() {
   useEffect(() => {
     answerRef.current = answerText;
   }, [answerText]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const tabAway = tabAwayRef.current;
+      if (document.visibilityState === "hidden") {
+        if (monitoringSessionRef.current && tabAway.startedAt === null) {
+          tabAway.startedAt = Date.now();
+        }
+        return;
+      }
+      if (tabAway.startedAt === null) return;
+      tabAway.events += 1;
+      tabAway.seconds += Math.round((Date.now() - tabAway.startedAt) / 1000);
+      tabAway.startedAt = null;
+      setMonitorStats((current) => ({
+        ...current,
+        tabAwayEvents: tabAway.events,
+        tabAwaySeconds: tabAway.seconds,
+      }));
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
 
   useEffect(() => {
     const SpeechRecognition =
@@ -273,12 +406,91 @@ export default function VoiceInterview() {
     recognitionRef.current?.stop();
   }, []);
 
+  const recordMonitoringFrame = (faces, gazeAway, now) => {
+    const stats = monitorRef.current;
+    const elapsed = stats.lastSampleAt
+      ? Math.min((now - stats.lastSampleAt) / 1000, 0.5)
+      : 0;
+    stats.lastSampleAt = now;
+
+    if (faces === 0) {
+      stats.noFaceSeconds += elapsed;
+      if (stats.noFaceSince === null) stats.noFaceSince = now;
+      if (!stats.noFaceRecorded && now - stats.noFaceSince >= 2000) {
+        stats.noFaceEvents += 1;
+        stats.noFaceRecorded = true;
+      }
+    } else {
+      stats.noFaceSince = null;
+      stats.noFaceRecorded = false;
+    }
+
+    if (faces > 1) {
+      if (!stats.multipleFacesPresent) stats.multipleFaceEvents += 1;
+      stats.multipleFacesPresent = true;
+    } else {
+      stats.multipleFacesPresent = false;
+    }
+
+    if (gazeAway) {
+      stats.gazeAwaySeconds += elapsed;
+      if (stats.gazeAwaySince === null) stats.gazeAwaySince = now;
+      if (!stats.gazeAwayRecorded && now - stats.gazeAwaySince >= 1500) {
+        stats.gazeAwayEvents += 1;
+        stats.gazeAwayRecorded = true;
+      }
+    } else {
+      stats.gazeAwaySince = null;
+      stats.gazeAwayRecorded = false;
+    }
+
+    if (now - stats.lastRenderAt >= 1000) {
+      stats.lastRenderAt = now;
+      setMonitorStats({
+        gazeAwayEvents: stats.gazeAwayEvents,
+        gazeAwaySeconds: Math.floor(stats.gazeAwaySeconds),
+        noFaceEvents: stats.noFaceEvents,
+        noFaceSeconds: Math.floor(stats.noFaceSeconds),
+        multipleFaceEvents: stats.multipleFaceEvents,
+        tabAwayEvents: tabAwayRef.current.events,
+        tabAwaySeconds: tabAwayRef.current.seconds,
+      });
+    }
+  };
+
+  const beginGazeCalibration = () => {
+    if (faceTracking !== "tracking") return;
+    gazeSamplesRef.current = [];
+    calibratingGazeRef.current = true;
+    setCalibrationProgress(0);
+    setGazeState("calibrating");
+    setIsCalibratingGaze(true);
+  };
+
+  const cancelGazeCalibration = () => {
+    calibratingGazeRef.current = false;
+    gazeSamplesRef.current = [];
+    setIsCalibratingGaze(false);
+    setCalibrationProgress(0);
+    setGazeState(gazeCalibrated ? "centered" : "uncalibrated");
+  };
+
   const startFaceTracking = async () => {
     if (faceTracking === "loading" || faceTracking === "tracking") return;
     const generation = trackingGenerationRef.current + 1;
     trackingGenerationRef.current = generation;
     setFaceTracking("loading");
     setFaceMessage("");
+    setHasMonitored(true);
+    setFaceCount(0);
+    setFaceBox(null);
+    monitorRef.current.lastSampleAt = 0;
+    monitorRef.current.noFaceSince = null;
+    monitorRef.current.noFaceRecorded = false;
+    monitorRef.current.gazeAwaySince = null;
+    monitorRef.current.gazeAwayRecorded = false;
+    monitorRef.current.multipleFacesPresent = false;
+    lastDetectionAtRef.current = 0;
 
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -304,18 +516,23 @@ export default function VoiceInterview() {
       video.srcObject = stream;
       await video.play();
 
-      const { FaceDetector, FilesetResolver } = await import("@mediapipe/tasks-vision");
+      const { FaceLandmarker, FilesetResolver } = await import("@mediapipe/tasks-vision");
       const visionFiles = await FilesetResolver.forVisionTasks(
         "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm"
       );
       if (generation !== trackingGenerationRef.current) return;
 
-      const detector = await FaceDetector.createFromOptions(visionFiles, {
+      const detector = await FaceLandmarker.createFromOptions(visionFiles, {
         baseOptions: {
-          modelAssetPath: `${import.meta.env.BASE_URL}models/blaze_face_short_range.tflite`,
+          modelAssetPath: `${import.meta.env.BASE_URL}models/face_landmarker.task`,
         },
         runningMode: "VIDEO",
-        minDetectionConfidence: 0.6,
+        numFaces: 2,
+        minFaceDetectionConfidence: 0.6,
+        minFacePresenceConfidence: 0.6,
+        minTrackingConfidence: 0.6,
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false,
       });
       if (generation !== trackingGenerationRef.current) {
         detector.close();
@@ -328,26 +545,61 @@ export default function VoiceInterview() {
       const detectFrame = () => {
         if (generation !== trackingGenerationRef.current) return;
         const activeVideo = videoRef.current;
+        const now = performance.now();
         if (
           activeVideo &&
           activeVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
-          activeVideo.currentTime !== lastVideoTimeRef.current
+          activeVideo.currentTime !== lastVideoTimeRef.current &&
+          now - lastDetectionAtRef.current >= 180
         ) {
           try {
-            const result = detector.detectForVideo(activeVideo, performance.now());
-            const detections = result.detections || [];
-            const box = detections[0]?.boundingBox;
-            setFaceCount(detections.length);
+            const result = detector.detectForVideo(activeVideo, now);
+            const faces = result.faceLandmarks || [];
+            const face = faces[0];
+            const gaze = faces.length === 1 ? getEyePosition(face) : null;
+            const baseline = gazeBaselineRef.current;
+            const gazeAway =
+              Boolean(gaze && baseline) &&
+              (Math.abs(gaze.x - baseline.x) > 0.18 ||
+                Math.abs(gaze.y - baseline.y) > 0.22);
+
+            if (calibratingGazeRef.current && gaze) {
+              const samples = gazeSamplesRef.current;
+              samples.push(gaze);
+              setCalibrationProgress(samples.length);
+              if (samples.length >= 12) {
+                const calibrated = samples.reduce(
+                  (total, sample) => ({
+                    x: total.x + sample.x / samples.length,
+                    y: total.y + sample.y / samples.length,
+                  }),
+                  { x: 0, y: 0 }
+                );
+                gazeBaselineRef.current = calibrated;
+                calibratingGazeRef.current = false;
+                setGazeCalibrated(true);
+                setIsCalibratingGaze(false);
+                setGazeState("centered");
+              }
+            } else if (faces.length === 0) {
+              setGazeState("no-face");
+            } else if (faces.length > 1) {
+              setGazeState("multiple");
+            } else if (!gaze || !baseline) {
+              setGazeState("uncalibrated");
+            } else {
+              setGazeState(gazeAway ? "away" : "centered");
+            }
+
+            setFaceCount(faces.length);
             setFaceBox(
-              box
-                ? {
-                    ...box,
-                    imageWidth: activeVideo.videoWidth,
-                    imageHeight: activeVideo.videoHeight,
-                  }
+              face
+                ? getFaceBounds(face, activeVideo.videoWidth, activeVideo.videoHeight)
                 : null
             );
             lastVideoTimeRef.current = activeVideo.currentTime;
+            lastDetectionAtRef.current = now;
+            recordMonitoringFrame(faces.length, gazeAway, now);
           } catch {
             if (generation === trackingGenerationRef.current) {
               stopFaceTracking();
@@ -379,6 +631,37 @@ export default function VoiceInterview() {
     setPhase("loading");
     setError("");
     setSaveStatus("idle");
+    setHasMonitored(false);
+    setGazeCalibrated(false);
+    setGazeState("uncalibrated");
+    setIsCalibratingGaze(false);
+    setCalibrationProgress(0);
+    gazeBaselineRef.current = null;
+    gazeSamplesRef.current = [];
+    monitorRef.current = {
+      gazeAwayEvents: 0,
+      gazeAwaySeconds: 0,
+      noFaceEvents: 0,
+      noFaceSeconds: 0,
+      multipleFaceEvents: 0,
+      lastSampleAt: 0,
+      lastRenderAt: 0,
+      noFaceSince: null,
+      noFaceRecorded: false,
+      gazeAwaySince: null,
+      gazeAwayRecorded: false,
+      multipleFacesPresent: false,
+    };
+    tabAwayRef.current = { startedAt: null, events: 0, seconds: 0 };
+    setMonitorStats({
+      gazeAwayEvents: 0,
+      gazeAwaySeconds: 0,
+      noFaceEvents: 0,
+      noFaceSeconds: 0,
+      multipleFaceEvents: 0,
+      tabAwayEvents: 0,
+      tabAwaySeconds: 0,
+    });
     try {
       const response = await axios.get(`${API_BASE}/inter/getques`, {
         params: {
@@ -394,6 +677,7 @@ export default function VoiceInterview() {
         return;
       }
       setQuestions(loadedQuestions);
+      monitoringSessionRef.current = true;
       setCurrentIndex(0);
       setAnswers([]);
       setAnswerText("");
@@ -490,6 +774,7 @@ export default function VoiceInterview() {
   const moveToNextQuestion = () => {
     if (currentIndex + 1 >= questions.length) {
       stopFaceTracking();
+      monitoringSessionRef.current = false;
       setPhase("results");
       return;
     }
@@ -513,6 +798,7 @@ export default function VoiceInterview() {
     setIsTimerPaused(false);
     setError("");
     setSaveStatus("idle");
+    monitoringSessionRef.current = false;
     setPhase("setup");
   };
 
@@ -837,9 +1123,9 @@ export default function VoiceInterview() {
                   <div className="flex items-start gap-2.5">
                     <Camera size={17} className="mt-0.5 text-green-400" />
                     <div>
-                      <p className="text-xs font-semibold text-gray-200">Optional face framing</p>
+                      <p className="text-xs font-semibold text-gray-200">Exam integrity monitor</p>
                       <p className="mt-1 text-[11px] leading-5 text-gray-500">
-                        Checks that you are visible and centered. No identity or emotion analysis.
+                        Face presence, extra faces, tab changes and calibrated gaze estimate. No identity analysis.
                       </p>
                     </div>
                   </div>
@@ -895,10 +1181,12 @@ export default function VoiceInterview() {
                       />
                     )}
                   </div>
-                  <div aria-live="polite">
+                  <div aria-live="polite" className="min-w-0 flex-1">
                     <p className={`text-xs font-medium ${
                       faceTracking === "error"
                         ? "text-amber-300"
+                        : faceTracking === "tracking" && faceCount > 1
+                          ? "text-amber-300"
                         : faceTracking === "tracking" && faceCount === 1
                           ? "text-green-300"
                           : "text-gray-400"
@@ -907,11 +1195,66 @@ export default function VoiceInterview() {
                     </p>
                     <p className="mt-1 text-[11px] leading-5 text-gray-600">
                       {faceTracking === "tracking"
-                        ? `${faceCount} ${faceCount === 1 ? "face" : "faces"} detected · processed locally`
+                        ? `${faceCount} ${faceCount === 1 ? "face" : "faces"} detected · on-device`
                         : faceTracking === "error"
                           ? "You can keep practicing without camera tracking."
                           : "Camera starts only when you enable tracking."}
                     </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-800 pt-3">
+                  <div>
+                    <p className="text-xs font-medium text-gray-300">Approximate eye-gaze estimate</p>
+                    <p className={`mt-1 text-[11px] ${
+                      gazeState === "away" ? "text-amber-300" : "text-gray-500"
+                    }`}>
+                      {gazeGuidance}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={isCalibratingGaze ? cancelGazeCalibration : beginGazeCalibration}
+                    disabled={
+                      faceTracking !== "tracking" ||
+                      (!isCalibratingGaze && faceCount !== 1)
+                    }
+                    className={`${BASE_BUTTON} border border-gray-700 px-3 py-2 text-[11px] text-gray-300 hover:border-green-500/50 hover:text-green-300`}
+                  >
+                    {isCalibratingGaze ? (
+                      <LoaderCircle className="animate-spin" size={13} />
+                    ) : (
+                      <Target size={13} />
+                    )}
+                    {isCalibratingGaze
+                      ? "Cancel calibration"
+                      : gazeCalibrated
+                        ? "Recalibrate gaze"
+                        : "Calibrate gaze"}
+                  </button>
+                </div>
+                <p className="mt-2 text-[10px] leading-4 text-gray-600">
+                  Look at the center of your screen for about 2 seconds. Gaze is an estimate, not proof of misconduct or a score input.
+                </p>
+                <div className="mt-3 grid grid-cols-4 gap-2 border-t border-gray-800 pt-3 text-center">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-200">
+                      {gazeCalibrated ? monitorStats.gazeAwayEvents : "—"}
+                    </p>
+                    <p className="text-[10px] text-gray-600">
+                      {gazeCalibrated ? "gaze flags" : "gaze uncalibrated"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-200">{monitorStats.noFaceEvents}</p>
+                    <p className="text-[10px] text-gray-600">face absent</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-200">{monitorStats.multipleFaceEvents}</p>
+                    <p className="text-[10px] text-gray-600">extra faces</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-200">{monitorStats.tabAwayEvents}</p>
+                    <p className="text-[10px] text-gray-600">tab changes</p>
                   </div>
                 </div>
               </div>
@@ -1095,6 +1438,50 @@ export default function VoiceInterview() {
             </div>
           ))}
         </section>
+
+        {hasMonitored && (
+          <section className="mt-6 rounded-xl border border-amber-500/15 bg-amber-500/[0.03] p-5 sm:p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <ShieldCheck size={17} className="text-amber-300" />
+              <h2 className="font-semibold">Local exam-monitoring signals</h2>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  label: "Gaze away estimate",
+                  value: gazeCalibrated ? `${monitorStats.gazeAwayEvents} events` : "Not calibrated",
+                  detail: gazeCalibrated
+                    ? `${formatTime(monitorStats.gazeAwaySeconds)} total`
+                    : "No gaze signals recorded",
+                },
+                {
+                  label: "Face not visible",
+                  value: `${monitorStats.noFaceEvents} events`,
+                  detail: `${formatTime(monitorStats.noFaceSeconds)} total`,
+                },
+                {
+                  label: "Additional faces",
+                  value: `${monitorStats.multipleFaceEvents} appearances`,
+                  detail: "while monitoring was enabled",
+                },
+                {
+                  label: "Tab changes",
+                  value: `${monitorStats.tabAwayEvents} events`,
+                  detail: `${formatTime(monitorStats.tabAwaySeconds)} away`,
+                },
+              ].map(({ label, value, detail }) => (
+                <div key={label} className="rounded-lg border border-gray-800 bg-gray-950/70 p-3">
+                  <p className="text-[11px] text-gray-500">{label}</p>
+                  <p className="mt-2 text-sm font-semibold text-gray-200">{value}</p>
+                  <p className="mt-1 text-[11px] text-gray-600">{detail}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-gray-500">
+              Gaze direction is estimated from webcam iris landmarks and can be inaccurate. These local signals are not uploaded, do not change your score, and should not be treated as evidence of misconduct.
+            </p>
+          </section>
+        )}
 
         <section className="mt-6 rounded-xl border border-gray-800 bg-gray-900/60 p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between">
