@@ -2,22 +2,22 @@ import React from "react";
 import { Routes, Route } from "react-router-dom";
 import Nav from "./component/Nav";
 import Division from "./component/Division";
-import Footer from "./component/Footer.jsx";
+import Footer from "./component/footer.jsx";
 import QuizApp from "./component/QuizApp";
-import Signin from "./component/Signin.jsx";
-import Signup from "./component/Signup.jsx";
-import ProtectedRoute from "./component/Protectedroute.jsx";
-import Leaderboard from "./component/Dashboard.jsx";
-import UploadPage from "./component/Uploader.jsx";
+import Signin from "./component/signin.jsx";
+import Signup from "./component/signup.jsx";
+import ProtectedRoute from "./component/protectedroute.jsx";
+import Leaderboard from "./component/dashboard.jsx";
+import UploadPage from "./component/uploader.jsx";
 import ResultPage from "./component/Matchrerasult.jsx";
-import LandingPage from "./component/Homepage.jsx";
+import LandingPage from "./component/homepage.jsx";
 import About from "./pages/about";
 import Contact from "./pages/contact";
 import Features from "./pages/feature";
-import Compiler from "./component/compiler.jsx";
-import Floting from "./component/floting.jsx";
-import Voice from "./component/Voice.jsx"
-import Testing from "./component/testing.jsx"
+import Compiler from "./component/Compiler.jsx";
+import Floting from "./component/Floting.jsx";
+import Voice from "./component/Voice.jsx";
+import Testing from "./component/Testing.jsx";
 import Profile from "./component/Profile.jsx";
 import AuthCallback from "./component/AuthCallback.jsx";
 function App() {
