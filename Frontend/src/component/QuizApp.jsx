@@ -114,10 +114,16 @@ const QuizApp = () => {
   };
 
   /* ---------------- DERIVED ---------------- */
+  const isCorrectAnswer = (q, userAns) => {
+    if (!userAns) return false;
+    const correct = Array.isArray(q.answer) ? q.answer.includes(userAns) : q.answer === userAns;
+    return correct;
+  };
+
   const correctCount = useMemo(() => {
     if (!questions.length) return 0;
     return questions.reduce(
-      (acc, q, i) => acc + (answers[i] && answers[i] === q.answer ? 1 : 0),
+      (acc, q, i) => acc + (isCorrectAnswer(q, answers[i]) ? 1 : 0),
       0
     );
   }, [questions, answers]);
@@ -542,7 +548,8 @@ const QuizApp = () => {
             <div className="space-y-3">
               {questions.map((item, i) => {
                 const userAns = answers[i];
-                const isCorrect = userAns === item.answer;
+                const isCorrect = isCorrectAnswer(item, userAns);
+                const correctAnswer = Array.isArray(item.answer) ? item.answer[0] : item.answer;
                 return (
                   <div
                     key={i}
@@ -577,7 +584,7 @@ const QuizApp = () => {
                           </span>
                           {!isCorrect && (
                             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-green-500/40 bg-green-500/10 text-green-300">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Correct: {item.answer}
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Correct: {correctAnswer}
                             </span>
                           )}
                         </div>
@@ -712,7 +719,7 @@ const QuizApp = () => {
                           : "bg-red-500/10 border-red-500/40 text-red-300"
                       }`}
                     >
-                      {selected === q.answer ? "Correct +1" : "Incorrect"}
+                      {selected && isCorrectAnswer(q, selected) ? "Correct +1" : "Incorrect"}
                     </span>
                   )}
                 </div>
@@ -723,7 +730,7 @@ const QuizApp = () => {
                 <div className="space-y-3 mt-6" role="radiogroup" aria-label={`Question ${current + 1}`}>
                   {q.options.map((opt, i) => {
                     const isSelected = selected === opt;
-                    const isCorrectOpt = opt === q.answer;
+                    const isCorrectOpt = Array.isArray(q.answer) ? q.answer.includes(opt) : opt === q.answer;
                     let cls =
                       "border-gray-700 bg-gray-900/40 hover:border-green-500/70 hover:bg-green-500/5 hover:shadow-[0_0_15px_rgba(34,197,94,0.15)]";
                     let icon = (
