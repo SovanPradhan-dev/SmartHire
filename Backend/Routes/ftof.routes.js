@@ -7,44 +7,71 @@ import Score from "../Model/score.model.js";
 const router = express.Router();
 const difficulties = ["easy", "medium", "hard"];
 
+function normalizeText(text) {
+  return ` ${String(text || "")
+    .toLocaleLowerCase()
+    .normalize("NFKC")
+    .match(/[\p{L}\p{N}]+/gu)
+    ?.join(" ") || ""} `;
+}
+
 function scoreAnswer(question, answer) {
-  const normalizedAnswer = ` ${
-    answer
-      .toLocaleLowerCase()
-      .normalize("NFKC")
-      .match(/[\p{L}\p{N}]+/gu)
-      ?.join(" ") || ""
-  } `;
+  const acceptableAnswers = Array.isArray(question.answers)
+    ? question.answers.filter((a) => typeof a === "string" && a.trim())
+    : question.answer
+    ? [question.answer]
+    : [];
+
+  const normalizedAnswer = normalizeText(answer);
+
+  /* --- Exact match against any acceptable answer type --- */
+  const exactMatch = acceptableAnswers.some((acceptable) =>
+    normalizedAnswer.includes(normalizeText(acceptable))
+  );
+
+  /* --- Keyword-based partial scoring --- */
   const keywords = Array.isArray(question.keywords)
     ? question.keywords.filter((keyword) => typeof keyword === "string" && keyword.trim())
     : [];
   const matchedKeywords = keywords.filter((keyword) => {
-    const normalizedKeyword = keyword
-      .toLocaleLowerCase()
-      .normalize("NFKC")
-      .match(/[\p{L}\p{N}]+/gu)
-      ?.join(" ");
-    return normalizedKeyword && normalizedAnswer.includes(` ${normalizedKeyword} `);
+    const normalizedKeyword = normalizeText(keyword);
+    return normalizedKeyword.trim() && normalizedAnswer.includes(` ${normalizedKeyword.trim()} `);
   });
-  const score = keywords.length
-    ? Math.min(10, Math.round((matchedKeywords.length / keywords.length) * 10))
-    : 0;
-  const missingKeywords = keywords.filter((keyword) => !matchedKeywords.includes(keyword));
-  const feedback =
-    score >= 8
-      ? "Strong answer — you covered the key concepts."
-      : score >= 5
-        ? "Good start. Add a little more detail to strengthen your answer."
-        : score > 0
-          ? "You touched on some relevant ideas. Review the key concepts and try to explain how they connect."
-          : "Try again with a clearer explanation that addresses the main concepts.";
+
+  let score;
+  let feedback;
+
+  if (exactMatch) {
+    score = 10;
+    feedback = "Excellent — your answer matches the expected response.";
+  } else if (keywords.length) {
+    score = Math.min(10, Math.round((matchedKeywords.length / keywords.length) * 10));
+    if (score >= 8) {
+      feedback = "Strong answer — you covered the key concepts.";
+    } else if (score >= 5) {
+      feedback = "Good start. Add a little more detail to strengthen your answer.";
+    } else if (score > 0) {
+      feedback = "You touched on some relevant ideas. Review the key concepts and try to explain how they connect.";
+    } else {
+      feedback = "Try again with a clearer explanation that addresses the main concepts.";
+    }
+  } else {
+    score = 0;
+    feedback = "No answer provided.";
+  }
+
+  const missingKeywords = keywords.filter(
+    (keyword) => !matchedKeywords.includes(keyword)
+  );
 
   return {
     score,
     feedback,
     matchedKeywords,
     missingKeywords,
-    correctAnswer: question.answer,
+    exactMatch,
+    correctAnswers: acceptableAnswers,
+    correctAnswer: acceptableAnswers[0] || null,
   };
 }
 
@@ -92,7 +119,7 @@ router.post("/evaluate", auth, async (req, res) => {
       return res.status(400).json({ message: "Answer must be text under 3,000 characters." });
     }
 
-    const question = await ftofmodel.findById(questionId).select("answer keywords");
+    const question = await ftofmodel.findById(questionId).select("answers answer keywords");
     if (!question) {
       return res.status(404).json({ message: "Question not found." });
     }
@@ -132,7 +159,7 @@ router.patch("/submit", auth, async (req, res) => {
 
     const questions = await ftofmodel
       .find({ _id: { $in: questionIds } })
-      .select("answer keywords");
+      .select("answers answer keywords");
     if (questions.length !== answers.length) {
       return res.status(404).json({ message: "One or more interview questions could not be found." });
     }

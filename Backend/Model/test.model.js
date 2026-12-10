@@ -4,7 +4,7 @@ const testSchema = new mongoose.Schema({
   category: String,
   question: String,
   options: [String],
-  answer: String,
+  answer: [String],
   explanation: String
 });
 

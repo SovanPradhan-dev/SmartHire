@@ -756,7 +756,7 @@ export default function VoiceInterview() {
         feedback: result.feedback,
         matchedKeywords: result.matchedKeywords || [],
         missingKeywords: result.missingKeywords || [],
-        correctAnswer: result.correctAnswer || "",
+        correctAnswers: result.correctAnswers || [result.correctAnswer].filter(Boolean),
       };
       setAnswers((previous) => [...previous, evaluatedAnswer]);
       setPhase("feedback");
@@ -1364,16 +1364,21 @@ export default function VoiceInterview() {
               </div>
             </div>
 
-            {lastAnswer?.correctAnswer && (
+            {lastAnswer?.correctAnswers?.length && (
               <details className="group mt-5 rounded-xl border border-gray-800">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-medium text-gray-300">
-                  <span className="inline-flex items-center gap-2"><BookOpen size={15} className="text-green-400" /> See a sample answer</span>
+                  <span className="inline-flex items-center gap-2"><BookOpen size={15} className="text-green-400" /> See acceptable answer(s)</span>
                   <span className="text-xs text-gray-600 group-open:hidden">Show</span>
                   <span className="hidden text-xs text-gray-600 group-open:inline">Hide</span>
                 </summary>
-                <p className="border-t border-gray-800 px-4 py-4 text-sm leading-6 text-gray-400">
-                  {lastAnswer.correctAnswer}
-                </p>
+                <div className="border-t border-gray-800 px-4 py-4 space-y-3">
+                  {lastAnswer.correctAnswers.map((ans, idx) => (
+                    <p key={idx} className="text-sm leading-6 text-gray-400">
+                      <span className="text-cyan-400">Option {idx + 1}:</span>{" "}
+                      {ans}
+                    </p>
+                  ))}
+                </div>
               </details>
             )}
 
@@ -1528,10 +1533,19 @@ export default function VoiceInterview() {
                       ))}
                     </div>
                   )}
-                  {answer.correctAnswer && (
+                  {answer.correctAnswers?.length && (
                     <details className="mt-3">
-                      <summary className="cursor-pointer text-xs font-medium text-gray-500 hover:text-green-300">Read sample answer</summary>
-                      <p className="mt-2 text-xs leading-5 text-gray-500">{answer.correctAnswer}</p>
+                      <summary className="cursor-pointer text-xs font-medium text-gray-500 hover:text-green-300">
+                        Read acceptable answer(s)
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        {answer.correctAnswers.map((ans, idx) => (
+                          <p key={idx} className="text-xs leading-5 text-gray-500">
+                            <span className="text-cyan-400">Option {idx + 1}:</span>{" "}
+                            {ans}
+                          </p>
+                        ))}
+                      </div>
                     </details>
                   )}
                 </div>
