@@ -1,22 +1,22 @@
 const About = () => {
   return (
-    <div className="min-h-screen bg-gray-950 text-white px-6 py-20">
-
-      <div className="max-w-4xl mx-auto text-center">
-        <h1 className="text-4xl font-bold mb-6">
+    <div className="screen-minus-nav bg-gray-950 px-4 py-14 text-white sm:px-6 sm:py-20">
+      <div className="mx-auto max-w-4xl text-center">
+        <h1 className="mb-6 text-3xl font-bold sm:text-4xl">
           About <span className="text-green-400">SmartHire</span>
         </h1>
 
-        <p className="text-gray-300 text-lg leading-relaxed">
+        <p className="text-base leading-relaxed text-gray-300 sm:text-lg">
           SmartHire is an AI-powered hiring and assessment platform designed to
           make recruitment fair, efficient, and skill-focused.
-          <br /><br />
+          <br />
+          <br />
           We eliminate resume bias by matching CVs with job descriptions
           algorithmically and validating skills through secure online tests.
         </p>
       </div>
 
-      <div className="max-w-5xl mx-auto mt-16 grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 sm:mt-16 sm:gap-8 md:grid-cols-3">
         {[
           { title: "🎯 Our Mission", text: "Hire based on skills, not shortcuts." },
           { title: "🧠 Our Vision", text: "Fair and transparent hiring for everyone." },
@@ -24,12 +24,9 @@ const About = () => {
         ].map((item) => (
           <div
             key={item.title}
-            className="border border-gray-700 rounded-xl p-6
-                       hover:border-green-500
-                       hover:shadow-[0_0_20px_rgba(34,197,94,0.4)]
-                       transition"
+            className="rounded-xl border border-gray-700 p-6 transition hover:border-green-500 hover:shadow-[0_0_20px_rgba(34,197,94,0.4)]"
           >
-            <h3 className="text-xl font-semibold text-green-400 mb-3">
+            <h3 className="mb-3 text-xl font-semibold text-green-400">
               {item.title}
             </h3>
             <p className="text-gray-400">{item.text}</p>

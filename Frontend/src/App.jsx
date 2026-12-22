@@ -1,8 +1,7 @@
 import React from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Nav from "./component/Nav";
 import SidebarLayout from "./component/SidebarLayout";
-import Footer from "./component/footer.jsx";
 import QuizApp from "./component/QuizApp";
 import Signin from "./component/signin.jsx";
 import Signup from "./component/signup.jsx";
@@ -26,7 +25,7 @@ function App() {
       <Nav />
       <Routes>
         {/* Public pages - no sidebar */}
-        <Route path="/" element={<><LandingPage /><Footer /></>} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/signin" element={<Signin />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
@@ -102,6 +101,9 @@ function App() {
           }
         />
         <Route path="/test" element={<Testing />} />
+
+        {/* Unknown routes fall back to home instead of a blank screen */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

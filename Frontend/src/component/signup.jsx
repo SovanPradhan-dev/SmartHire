@@ -51,48 +51,70 @@ const Signup = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950">
-      <div className="w-[400px] bg-black border border-gray-700 rounded-2xl p-6 shadow-lg">
-        
-        <h2 className="text-white text-2xl font-semibold mb-6 text-center">
+    <div className="screen-minus-nav flex items-center justify-center bg-gray-950 px-4 py-8">
+      <div className="w-full max-w-[400px] rounded-2xl border border-gray-700 bg-black p-6 shadow-lg sm:p-8">
+        <h2 className="mb-6 text-center text-2xl font-semibold text-white">
           Create Account
         </h2>
 
         <form onSubmit={handleSubmit} className="flex flex-col space-y-4">
-
           <div className="flex flex-col">
-            <label className="text-gray-300 mb-1">Username</label>
+            <label htmlFor="signup-username" className="mb-1 text-sm text-gray-300">
+              Username
+            </label>
             <input
+              id="signup-username"
               type="text"
+              autoComplete="username"
+              placeholder="johndoe"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="px-3 py-2 rounded bg-gray-900 text-white border border-gray-600 focus:ring-2 focus:ring-green-500"
+              className="rounded border border-gray-600 bg-gray-900 px-3 py-2.5 text-white placeholder:text-gray-600 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40"
               required
             />
           </div>
 
           <div className="flex flex-col">
-            <label className="text-gray-300 mb-1">Email</label>
+            <label htmlFor="signup-email" className="mb-1 text-sm text-gray-300">
+              Email
+            </label>
             <input
+              id="signup-email"
               type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="px-3 py-2 rounded bg-gray-900 text-white border border-gray-600 focus:ring-2 focus:ring-green-500"
+              className="rounded border border-gray-600 bg-gray-900 px-3 py-2.5 text-white placeholder:text-gray-600 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40"
               required
             />
           </div>
 
           <div className="flex flex-col">
-            <label className="text-gray-300 mb-1">Password</label>
+            <label htmlFor="signup-password" className="mb-1 text-sm text-gray-300">
+              Password
+            </label>
             <input
+              id="signup-password"
               type="password"
+              autoComplete="new-password"
+              placeholder="Min. 6 characters"
               value={password}
               onChange={handlePasswordChange}
-              className="px-3 py-2 rounded bg-gray-900 text-white border border-gray-600 focus:ring-2 focus:ring-green-500"
+              className="rounded border border-gray-600 bg-gray-900 px-3 py-2.5 text-white placeholder:text-gray-600 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40"
               required
             />
             {password && (
-              <span className={`text-sm mt-1 ${strength === "Strong" ? "text-green-400" : strength === "Medium" ? "text-yellow-400" : "text-red-400"}`}>
+              <span
+                className={`mt-1 text-sm ${
+                  strength === "Strong"
+                    ? "text-green-400"
+                    : strength === "Medium"
+                      ? "text-yellow-400"
+                      : "text-red-400"
+                }`}
+              >
                 Password strength: {strength}
               </span>
             )}
@@ -100,7 +122,7 @@ const Signup = () => {
 
           <button
             type="submit"
-            className="bg-green-600 hover:bg-green-700 transition text-white py-2 rounded font-medium"
+            className="rounded bg-green-600 py-2.5 font-medium text-white transition hover:bg-green-700 active:scale-[0.99]"
           >
             Sign Up
           </button>
@@ -108,31 +130,31 @@ const Signup = () => {
           <button
             type="button"
             onClick={() => navigate("/signin")}
-            className="bg-blue-600 hover:bg-blue-700 transition text-white py-2 rounded font-medium"
+            className="rounded border border-green-500/40 bg-green-500/10 py-2.5 font-medium text-green-300 transition hover:bg-green-500/20 active:scale-[0.99]"
           >
             Already have an account? Sign In
           </button>
 
-          <div className="flex items-center gap-2 my-1">
+          <div className="my-1 flex items-center gap-2">
             <div className="h-px flex-1 bg-gray-700" />
-            <span className="text-gray-500 text-sm">or</span>
+            <span className="text-sm text-gray-500">or</span>
             <div className="h-px flex-1 bg-gray-700" />
           </div>
 
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="bg-white hover:bg-gray-200 transition text-gray-900 py-2 rounded font-medium"
+            className="rounded bg-white py-2.5 font-medium text-gray-900 transition hover:bg-gray-200 active:scale-[0.99]"
           >
             Continue with Google
           </button>
         </form>
 
-        <p className="mt-6 text-center text-gray-400 text-sm">
+        <p className="mt-6 text-center text-sm text-gray-400">
           Already have an account?{" "}
           <button
             onClick={() => navigate("/signin")}
-            className="text-green-400 hover:text-green-300 font-medium underline"
+            className="font-medium text-green-400 underline hover:text-green-300"
           >
             Sign in
           </button>

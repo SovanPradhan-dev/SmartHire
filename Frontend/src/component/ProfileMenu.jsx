@@ -53,12 +53,14 @@ export default function ProfileMenu(props) {
       {/* Profile Button */}
       <button
         onClick={() => setOpen(!open)}
+        aria-label="Open profile menu"
+        aria-expanded={open}
         className="flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-white/10"
       >
         <img
           src={avatarUrl}
           alt={displayName}
-          className="h-10 w-10 rounded-full object-cover border border-white/20"
+          className="h-9 w-9 rounded-full border border-white/20 object-cover sm:h-10 sm:w-10"
         />
 
         <span className="hidden text-sm font-medium text-white md:block">
@@ -66,7 +68,7 @@ export default function ProfileMenu(props) {
         </span>
 
         <ChevronRight
-          className={`h-4 w-4 text-gray-400 transition-transform ${
+          className={`hidden h-4 w-4 text-gray-400 transition-transform sm:block ${
             open ? "-rotate-90" : "rotate-90"
           }`}
         />
@@ -76,14 +78,15 @@ export default function ProfileMenu(props) {
       {open && (
         <div
           className="
-            absolute right-0 top-14 z-50
-            w-[380px]
-            overflow-hidden
+            fixed inset-x-3 top-16 z-50
+            max-h-[calc(100dvh-6rem)] w-auto
+            overflow-y-auto overscroll-contain
             rounded-2xl
             border border-white/10
             bg-[#111a29]/95
             shadow-2xl
             backdrop-blur-xl
+            sm:absolute sm:inset-x-auto sm:right-0 sm:top-14 sm:w-[380px]
           "
         >
 

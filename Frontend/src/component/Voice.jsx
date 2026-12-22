@@ -812,7 +812,7 @@ export default function VoiceInterview() {
 
   if (phase === "loading") {
     return (
-      <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-gray-950 px-6 text-white">
+      <div className="flex min-h-full items-center justify-center bg-gray-950 px-6 text-white">
         <div className="text-center">
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-green-500/30 bg-green-500/10 text-green-400">
             <LoaderCircle className="animate-spin" size={26} />
@@ -820,13 +820,13 @@ export default function VoiceInterview() {
           <h1 className="text-xl font-semibold">Building your practice set</h1>
           <p className="mt-2 text-sm text-gray-500">Finding questions that match your settings…</p>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (phase === "setup") {
     return (
-      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6 lg:py-14">
+      <div className="min-h-full bg-gray-950 px-4 py-10 text-white sm:px-6 lg:py-14">
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.05fr] lg:items-center">
           <section className="max-w-xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-500/20 bg-green-500/5 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-green-400">
@@ -958,14 +958,14 @@ export default function VoiceInterview() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (phase === "active") {
     const remainingPercent = (timeLeft / config.answerTime) * 100;
     return (
-      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-6 text-white sm:px-6">
+      <div className="min-h-full bg-gray-950 px-4 py-6 text-white sm:px-6">
         <div className="mx-auto max-w-5xl">
           <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -986,7 +986,7 @@ export default function VoiceInterview() {
             </div>
             <div className="flex items-center gap-3 rounded-lg border border-gray-800 bg-gray-900 px-3 py-2">
               <div className={`h-2 w-2 rounded-full ${isListening ? "animate-pulse bg-green-400" : "bg-gray-600"}`} />
-              <span className="text-xs font-medium text-gray-400">
+              <span className="hidden text-xs font-medium text-gray-400 sm:inline">
                 {isListening ? "Listening" : "Ready when you are"}
               </span>
               <span className="h-4 border-l border-gray-700" />
@@ -1264,14 +1264,14 @@ export default function VoiceInterview() {
             </section>
           </div>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (phase === "feedback") {
     const lastScore = lastAnswer?.score || 0;
     return (
-      <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6">
+      <div className="min-h-full bg-gray-950 px-4 py-10 text-white sm:px-6">
         <div className="mx-auto max-w-3xl">
           {faceTracking !== "off" && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
@@ -1397,12 +1397,12 @@ export default function VoiceInterview() {
             </div>
           </section>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-gray-950 px-4 py-10 text-white sm:px-6">
+    <div className="min-h-full bg-gray-950 px-4 py-10 text-white sm:px-6">
       <div className="mx-auto max-w-4xl">
         <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -1523,7 +1523,7 @@ export default function VoiceInterview() {
                   </span>
                   <ArrowRight size={15} className="rotate-90 text-gray-600 transition group-open:rotate-[270deg]" />
                 </summary>
-                <div className="border-t border-gray-800 px-4 py-4 pl-[4.25rem]">
+                <div className="border-t border-gray-800 px-4 py-4 sm:pl-[4.25rem]">
                   {answer.answer && <p className="text-sm leading-6 text-gray-400">{answer.answer}</p>}
                   <p className="mt-3 text-xs leading-5 text-gray-500">{answer.feedback}</p>
                   {!!answer.matchedKeywords.length && (
@@ -1584,6 +1584,6 @@ export default function VoiceInterview() {
           </button>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

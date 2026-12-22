@@ -44,12 +44,15 @@ const AuthCallback = () => {
   }, [searchParams, navigate]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-950">
-      <div className="w-[400px] bg-black border border-gray-700 rounded-2xl p-6 shadow-lg text-center">
+    <div className="screen-minus-nav flex items-center justify-center bg-gray-950 px-4 py-8">
+      <div className="w-full max-w-[400px] rounded-2xl border border-gray-700 bg-black p-6 text-center shadow-lg sm:p-8">
         {error ? (
           <p className="text-red-400">{error}</p>
         ) : (
-          <p className="text-white">Signing you in with Google…</p>
+          <div className="flex flex-col items-center gap-3">
+            <span className="h-8 w-8 animate-spin rounded-full border-2 border-green-400 border-t-transparent" />
+            <p className="text-white">Signing you in with Google…</p>
+          </div>
         )}
       </div>
     </div>

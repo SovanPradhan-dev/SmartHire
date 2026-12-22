@@ -1,3 +1,117 @@
+/* ------------------------------------------------------------------ */
+/* Base / global polish                                                */
+/* ------------------------------------------------------------------ */
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: #030712;
+  color: #f3f4f6;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgba(34, 197, 94, 0.35);
+  color: #fff;
+}
+
+/* Slim dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1f2937 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1f2937;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #374151;
+}
+
+/* Full-height app shell below the 3.5rem top nav.
+   dvh keeps it correct when mobile browser chrome shows/hides. */
+.app-shell {
+  height: calc(100vh - 3.5rem);
+}
+
+@supports (height: 100dvh) {
+  .app-shell {
+    height: calc(100dvh - 3.5rem);
+  }
+}
+
+.screen-minus-nav {
+  min-height: calc(100vh - 3.5rem);
+}
+
+@supports (height: 100dvh) {
+  .screen-minus-nav {
+    min-height: calc(100dvh - 3.5rem);
+  }
+}
+
+/* Keep content clear of the iPhone home indicator */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* iOS Safari zooms into inputs smaller than 16px on focus.
+   Monaco's hidden textarea (.inputarea) is excluded so the editor
+   keeps its own font sizing. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 640px) {
+    input:not(.inputarea):not([type="checkbox"]):not([type="radio"]),
+    textarea:not(.inputarea),
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Legacy quiz styles                                                  */
+/* ------------------------------------------------------------------ */
+
 .quiz-container {
   max-width: 600px;
   margin: 50px auto;

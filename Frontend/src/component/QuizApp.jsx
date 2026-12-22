@@ -349,12 +349,12 @@ const QuizApp = () => {
   /* ================= START SCREEN ================= */
   if (!quizStarted) {
     return (
-      <div className="min-h-screen bg-gray-950 text-white relative overflow-hidden">
+      <div className="min-h-full bg-gray-950 text-white relative overflow-hidden">
         <div className="absolute inset-0 flex justify-center pointer-events-none">
           <div className="w-[640px] h-[640px] bg-green-500/10 blur-[130px] rounded-full -mt-40" />
         </div>
 
-        <div className="relative max-w-3xl mx-auto px-6 py-14">
+        <div className="relative mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
           <div className="flex items-center gap-2 text-sm text-gray-400 mb-6">
             <ShieldCheck className="w-4 h-4 text-green-400" />
             <span>Secure assessment · SmartHire</span>
@@ -473,12 +473,12 @@ const QuizApp = () => {
         : "All questions completed";
 
     return (
-      <div className="min-h-screen bg-gray-950 text-white relative overflow-hidden">
+      <div className="min-h-full bg-gray-950 text-white relative overflow-hidden">
         <div className="absolute inset-0 flex justify-center pointer-events-none">
           <div className="w-[640px] h-[640px] bg-green-500/10 blur-[130px] rounded-full -mt-40" />
         </div>
 
-        <div className="relative max-w-4xl mx-auto px-6 py-12">
+        <div className="relative mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
           <div className="bg-black/60 border border-gray-800 rounded-2xl p-8 md:p-10 text-center shadow-[0_0_40px_rgba(34,197,94,0.12)]">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-gray-500 border border-gray-800 rounded-full px-4 py-1.5 mb-6">
               <Trophy className="w-3.5 h-3.5 text-green-400" /> {reasonLabel}
@@ -611,7 +611,7 @@ const QuizApp = () => {
   const answered = isAnswered;
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white relative overflow-hidden select-none">
+    <div className="min-h-full bg-gray-950 text-white relative overflow-hidden select-none">
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute left-1/2 -translate-x-1/2 w-[700px] h-[400px] bg-green-500/10 blur-[120px] rounded-full -top-32" />
       </div>
@@ -699,7 +699,7 @@ const QuizApp = () => {
 
         <div className="grid lg:grid-cols-[1fr_280px] gap-5 mt-5 items-start">
           {/* question card */}
-          <div className="bg-black/60 border border-gray-800 rounded-2xl p-6 md:p-8 backdrop-blur">
+          <div className="rounded-2xl border border-gray-800 bg-black/60 p-5 backdrop-blur sm:p-6 md:p-8">
             {q ? (
               <>
                 <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -786,7 +786,7 @@ const QuizApp = () => {
                 )}
 
                 {/* nav */}
-                <div className="flex items-center gap-3 mt-7">
+                <div className="mt-7 flex flex-wrap items-center gap-3">
                   <button
                     onClick={() => goTo(current - 1)}
                     disabled={current === 0}

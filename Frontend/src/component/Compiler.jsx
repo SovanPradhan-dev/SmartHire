@@ -236,7 +236,7 @@ const Compiler = () => {
   /* --------------------------------- render --------------------------------- */
 
   return (
-    <div className="min-h-screen bg-[#06090b] text-gray-100">
+    <div className="min-h-full bg-[#06090b] text-gray-100">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8">
         {/* Page header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -326,7 +326,7 @@ const Compiler = () => {
             <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2 py-1.5">
               <button
                 onClick={() => setFontSize((f) => Math.max(11, f - 1))}
-                className="rounded px-1.5 font-bold hover:bg-white/10 hover:text-white"
+                className="rounded px-2 py-1 font-bold hover:bg-white/10 hover:text-white"
                 aria-label="Decrease font size"
               >
                 −
@@ -336,7 +336,7 @@ const Compiler = () => {
               </span>
               <button
                 onClick={() => setFontSize((f) => Math.min(22, f + 1))}
-                className="rounded px-1.5 font-bold hover:bg-white/10 hover:text-white"
+                className="rounded px-2 py-1 font-bold hover:bg-white/10 hover:text-white"
                 aria-label="Increase font size"
               >
                 +
@@ -482,7 +482,7 @@ const Compiler = () => {
               </div>
 
               <Editor
-                height="420px"
+                height="clamp(280px, 45vh, 420px)"
                 language={activeLang.monaco}
                 value={code}
                 onChange={(v) =>
