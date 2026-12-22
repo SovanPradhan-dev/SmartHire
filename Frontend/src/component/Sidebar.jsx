@@ -44,14 +44,14 @@ export default function Sidebar() {
         />
       )}
 
-      {/* Sidebar - visible on desktop, collapsible on mobile */}
+      {/* Sidebar */}
       <aside
-        className={`z-[70] flex-shrink-0 border-r border-gray-800 bg-[#0a0a0a] transition-all duration-300 ${
+        className={`z-[70] flex-shrink-0 border-r border-gray-700 bg-[#0a0a0a] transition-all duration-300 ${
           isCollapsed ? "w-16 md:w-16" : "w-64 md:w-64"
         }`}
       >
         {/* Header */}
-        <div className="flex h-16 items-center justify-between px-3 border-b border-gray-800 bg-[#0a0a0a]/80 backdrop-blur">
+        <div className="flex h-16 items-center justify-between px-3 border-b border-gray-700 bg-[#0a0a0a]/80 backdrop-blur">
           {!isCollapsed && (
             <button
               onClick={() => setIsCollapsed(true)}
@@ -71,7 +71,7 @@ export default function Sidebar() {
           {!isCollapsed && (
             <h1 className="flex items-center gap-2 text-white font-bold text-xl">
               <span className="text-green-400">S</span>mart
-              <span className="text-cyan-400">H</span>ire
+              <span className="text-green-400">H</span>ire
             </h1>
           )}
         </div>
@@ -90,11 +90,11 @@ export default function Sidebar() {
                 }}
                 className={`flex w-full items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 ${
                   active
-                    ? "bg-gradient-to-r from-cyan-500/20 to-purple-500/20 text-cyan-400 border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.15)] font-semibold"
+                    ? "bg-green-500/20 text-green-400 border border-green-500/30 shadow-[0_0_15px_rgba(34,197,94,0.15)] font-semibold"
                     : "text-gray-400 hover:text-white hover:bg-gray-800/50"
                 }`}
               >
-                <Icon className={`w-5 h-5 shrink-0 ${active ? "text-cyan-400" : "text-gray-500"}`} />
+                <Icon className={`w-5 h-5 shrink-0 ${active ? "text-green-400" : "text-gray-500"}`} />
                 {!isCollapsed && (
                   <span className={active ? "font-semibold text-white" : "text-gray-400"}>
                     {item.label}
@@ -106,10 +106,10 @@ export default function Sidebar() {
         </nav>
 
         {/* Bottom - User info & actions */}
-        <div className="mt-auto px-3 pb-4 border-t border-gray-800 bg-[#0a0a0a]/80 backdrop-blur">
-          <div className="border-b border-gray-800 pb-3 mb-3">
+        <div className="mt-auto px-3 pb-4 border-t border-gray-700 bg-[#0a0a0a]/80 backdrop-blur">
+          <div className="border-b border-gray-700 pb-3 mb-3">
             <div className="flex items-center gap-3 mb-2">
-              <div className="w-9 h-9 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-lg">
+              <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center text-white font-bold text-sm shadow-[0_0_25px_rgba(34,197,94,0.4)]">
                 {user?.username?.charAt(0) || "U"}
               </div>
               {!isCollapsed && (

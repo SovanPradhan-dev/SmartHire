@@ -66,16 +66,6 @@ function App() {
           }
         />
         <Route
-          path="/interview"
-          element={
-            <ProtectedRoute>
-              <SidebarLayout>
-                <UploadPage />
-              </SidebarLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/interviewer"
           element={
             <SidebarLayout>
@@ -102,7 +92,15 @@ function App() {
           }
         />
 
-        {/* Standalone pages */}
+        {/* Standalone pages - full home screen UI */}
+        <Route
+          path="/interview"
+          element={
+            <ProtectedRoute>
+              <UploadPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/test" element={<Testing />} />
       </Routes>
     </>

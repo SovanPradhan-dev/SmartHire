@@ -55,7 +55,7 @@ const Profile = () => {
           <div className="flex flex-col md:flex-row items-center gap-8">
             
             <div className="flex items-center gap-3">
-              <div className="w-16 h-16 rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 flex items-center justify-center text-white font-bold text-2xl shadow-lg shadow-cyan-500/20">
+              <div className="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center text-white font-bold text-2xl shadow-[0_0_25px_rgba(34,197,94,0.4)]">
                 {userInitials}
               </div>
               <div className="flex-1">
@@ -67,7 +67,7 @@ const Profile = () => {
             <div className="flex gap-3">
               <button
                 onClick={() => {}}
-                className="px-6 py-2.5 rounded-xl font-bold text-white transition-all hover:scale-[1.02] shadow-[0_0_20px_rgba(34,211,238,0.4)] bg-gradient-to-r from-cyan-500 via-purple-500 to-pink-500"
+                className="px-6 py-2.5 rounded-xl font-bold text-white transition-all hover:scale-[1.02] shadow-[0_0_20px_rgba(34,197,94,0.4)] bg-gradient-to-r from-green-500 to-emerald-600"
               >
                 Edit Profile
               </button>
@@ -86,7 +86,7 @@ const Profile = () => {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="bg-[#0d0d0d] border border-gray-800 rounded-xl p-6 text-center">
-                <h3 className="text-2xl font-bold text-cyan-400 mb-1">{currUser?.interviewsAttended ?? 0}</h3>
+                <h3 className="text-2xl font-bold text-green-400 mb-1">{currUser?.interviewsAttended ?? 0}</h3>
                 <p className="text-gray-500 text-sm">Interviews Attended</p>
               </div>
 
@@ -108,7 +108,7 @@ const Profile = () => {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center text-cyan-400">
+                <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center text-green-400">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                 </div>
                 <div>
