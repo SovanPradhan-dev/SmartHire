@@ -1,13 +1,24 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { hasValidSession } from "../services/session";
 
 const ProtectedRoute = ({ children }) => {
-  const token = localStorage.getItem("token");
+  const location = useLocation();
 
-  if (!token || token === "undefined" || token === "null") {
-    return <Navigate to="/signin" replace />;
+  /*
+   * A token string alone is not a session: it may be expired or malformed.
+   * hasValidSession() decodes the JWT and checks its exp claim.
+   */
+  if (!hasValidSession()) {
+    return (
+      <Navigate
+        to="/signin"
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
   }
 
   return children;
 };
 
-export default ProtectedRoute; 
+export default ProtectedRoute;

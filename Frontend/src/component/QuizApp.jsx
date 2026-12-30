@@ -21,6 +21,7 @@ import {
   LayoutGrid,
   Maximize,
 } from "lucide-react";
+import { getToken } from "../services/session";
 
 const QUIZ_TIME = 150;
 const MAX_VIOLATIONS = 3;
@@ -61,7 +62,7 @@ const QuizApp = () => {
 
   /* ---------------- FETCH QUESTIONS ---------------- */
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = getToken();
     if (!token) {
       setLoading(false);
       setFetchError("Sign in required to load the quiz.");
@@ -88,7 +89,7 @@ const QuizApp = () => {
   }, []);
 
   const retryFetch = () => {
-    const token = localStorage.getItem("token");
+    const token = getToken();
     if (!token) {
       setFetchError("Sign in required to load the quiz.");
       return;
@@ -155,7 +156,7 @@ const QuizApp = () => {
     if (hasSubmitted.current) return;
     hasSubmitted.current = true;
     setSubmitting(true);
-    const token = localStorage.getItem("token");
+    const token = getToken();
     try {
       await axios.post(
         `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/api/submit`,

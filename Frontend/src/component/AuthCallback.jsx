@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import { saveSession, clearSession, hasValidSession } from "../services/session";
 
 const AuthCallback = () => {
   const [searchParams] = useSearchParams();
@@ -12,18 +13,20 @@ const AuthCallback = () => {
     const urlError = searchParams.get("error");
 
     if (urlError) {
+      clearSession();
       setError(`Google sign-in failed: ${urlError}`);
       const t = setTimeout(() => navigate("/signin"), 2500);
       return () => clearTimeout(t);
     }
 
     if (!token) {
+      clearSession();
       setError("No token received from Google. Please try again.");
       const t = setTimeout(() => navigate("/signin"), 2500);
       return () => clearTimeout(t);
     }
 
-    localStorage.setItem("token", token);
+    saveSession(token);
 
     // Hydrate user the same way email/password login does
     axios
@@ -31,15 +34,15 @@ const AuthCallback = () => {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((res) => {
-        localStorage.setItem(
-          "user",
-          JSON.stringify({ ...res.data, token })
-        );
+        saveSession(token, { ...res.data, token });
         navigate("/", { replace: true });
       })
       .catch(() => {
-        // Token is still valid for ProtectedRoute; profile fetch is best-effort
-        navigate("/", { replace: true });
+        // If the token was rejected (401) the interceptor cleared the
+        // session - send the user to sign-in. Network hiccups keep it.
+        navigate(hasValidSession() ? "/" : "/signin?expired=1", {
+          replace: true,
+        });
       });
   }, [searchParams, navigate]);
 

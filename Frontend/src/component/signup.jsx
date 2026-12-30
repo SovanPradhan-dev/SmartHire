@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { saveSession } from "../services/session";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -41,8 +42,7 @@ const Signup = () => {
         password,
       });
 
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+      saveSession(res.data.token, res.data.user);
 
       navigate("/");
     } catch (err) {

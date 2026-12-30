@@ -11,6 +11,7 @@ import {
   LogOut,
   X,
 } from "lucide-react";
+import { clearSession, getUser } from "../services/session";
 
 const navItems = [
   { path: "/quiz", label: "Quiz", icon: FileText },
@@ -23,17 +24,11 @@ const navItems = [
 export default function Sidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  let user = null;
-  try {
-    user = JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    user = null;
-  }
+  const user = getUser();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearSession();
     navigate("/signin");
   };
 

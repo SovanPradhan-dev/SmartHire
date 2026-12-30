@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import ProfileMenu from "./ProfileMenu";
+import { clearSession, getSession } from "../services/session";
 
 const LINKS = [
   { label: "Home", path: "/" },
@@ -10,28 +11,26 @@ const LINKS = [
   { label: "Contact", path: "/contact" },
 ];
 
-const getUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem("user")) || null;
-  } catch {
-    return null;
-  }
-};
-
 const Nav = () => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const user = getUser();
 
-  /* Close the mobile menu whenever the route changes */
+  /* Only a non-expired token counts as logged in - a stale `user`
+     entry in localStorage must not light up the avatar forever. */
+  const session = getSession();
+
+  /* Close the mobile menu on route change and purge dead sessions */
   useEffect(() => {
     setMenuOpen(false);
+    if (!session.valid && (session.token || session.user)) {
+      clearSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearSession();
     navigate("/signin");
   };
 
@@ -73,7 +72,7 @@ const Nav = () => {
 
         {/* Right side */}
         <div className="flex items-center gap-2 sm:gap-4">
-          {user ? (
+          {session.valid ? (
             <ProfileMenu handleLogout={handleLogout} />
           ) : (
             <>
@@ -125,7 +124,7 @@ const Nav = () => {
             </button>
           ))}
 
-          {!user && (
+          {!session.valid && (
             <button
               onClick={() => navigate("/signin")}
               className="mt-1 block w-full rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 sm:hidden"

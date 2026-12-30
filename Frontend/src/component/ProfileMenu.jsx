@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 // import jwt_decode from "jwt-decode";
 import { useNavigate } from "react-router-dom";
+import { getUser } from "../services/session";
 
 
 export default function ProfileMenu(props) {
@@ -19,13 +20,7 @@ export default function ProfileMenu(props) {
   const [darkMode, setDarkMode] = useState(true);
   const menuRef = useRef(null);
   const navigate = useNavigate();
-  const storedUser = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user")) || {};
-    } catch {
-      return {};
-    }
-  })();
+  const storedUser = getUser() || {};
   const displayName =
     storedUser.username || storedUser.name || storedUser.email?.split("@")[0] || "User";
   const displayEmail = storedUser.email || "";

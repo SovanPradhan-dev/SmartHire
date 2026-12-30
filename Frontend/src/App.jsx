@@ -1,5 +1,5 @@
-import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import Nav from "./component/Nav";
 import SidebarLayout from "./component/SidebarLayout";
 import QuizApp from "./component/QuizApp";
@@ -18,10 +18,29 @@ import Voice from "./component/Voice.jsx";
 import Testing from "./component/Testing.jsx";
 import Profile from "./component/Profile.jsx";
 import AuthCallback from "./component/AuthCallback.jsx";
+import { SESSION_EXPIRED_EVENT } from "./services/apiClient";
+
+/* Any authenticated API call that returns 401 lands the user on sign-in
+   with a clear "session expired" message instead of a stale logged-in UI. */
+function SessionExpiredWatcher() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleExpired = () =>
+      navigate("/signin?expired=1", { replace: true });
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+    return () =>
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+  }, [navigate]);
+
+  return null;
+}
 
 function App() {
   return (
     <>
+      <SessionExpiredWatcher />
       <Nav />
       <Routes>
         {/* Public pages - no sidebar */}
@@ -75,9 +94,11 @@ function App() {
         <Route
           path="/profile"
           element={
-            <SidebarLayout>
-              <Profile />
-            </SidebarLayout>
+            <ProtectedRoute>
+              <SidebarLayout>
+                <Profile />
+              </SidebarLayout>
+            </ProtectedRoute>
           }
         />
         <Route

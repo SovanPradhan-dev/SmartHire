@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import { saveSession } from "../services/session";
 
 const Signin = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const sessionExpired = searchParams.get("expired") === "1";
 
   useEffect(() => {
     const googleError = searchParams.get("error");
@@ -20,7 +23,6 @@ const Signin = () => {
   const handleGoogleLogin = () => {
     window.location.href = `${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/google`;
   };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -31,10 +33,9 @@ const Signin = () => {
         password,
       });
 
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
+      saveSession(res.data.token, res.data.user);
 
-      navigate("/");
+      navigate(location.state?.from || "/", { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Login failed");
     }
@@ -46,6 +47,15 @@ const Signin = () => {
         <h2 className="mb-6 text-center text-2xl font-semibold text-white">
           Welcome Back
         </h2>
+
+        {sessionExpired && (
+          <div
+            role="status"
+            className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-300"
+          >
+            Your session expired. Please sign in again.
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col space-y-4">
           {/* Email */}

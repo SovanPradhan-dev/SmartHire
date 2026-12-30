@@ -1,17 +1,13 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { getToken, getUser, saveSession } from "../services/session";
 
 const Profile = () => {
   const [currUser, setCurrUser] = useState(null);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    let storedUser = null;
-    try {
-      storedUser = JSON.parse(localStorage.getItem("user"));
-    } catch {
-      storedUser = null;
-    }
+    const token = getToken();
+    const storedUser = getUser();
 
     if (storedUser?.picture) {
       setCurrUser(storedUser);
@@ -31,7 +27,7 @@ const Profile = () => {
       .then((response) => {
         const fresh = response.data;
         setCurrUser(fresh);
-        localStorage.setItem("user", JSON.stringify(fresh));
+        saveSession(token, fresh);
       })
       .catch((error) => {
         console.error("Error fetching user profile:", error);

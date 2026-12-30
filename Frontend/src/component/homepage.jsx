@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { hasValidSession } from "../services/session";
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ const LandingPage = () => {
         <div className="relative flex w-full max-w-sm flex-col gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:gap-6">
           <button
             onClick={() => {
-              if (localStorage.getItem("token")) {
+              if (hasValidSession()) {
                 navigate("/interview");
               } else {
                 navigate("/signin");

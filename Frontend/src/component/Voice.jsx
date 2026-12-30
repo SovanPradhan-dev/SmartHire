@@ -26,6 +26,7 @@ import {
   Target,
   Volume2,
 } from "lucide-react";
+import { getToken } from "../services/session";
 
 const API_BASE = (import.meta.env.VITE_BACKEND_URL || "").replace(/\/$/, "");
 const TOPICS = [
@@ -50,7 +51,7 @@ const BASE_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 function getAuthHeaders() {
-  const token = localStorage.getItem("token");
+  const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

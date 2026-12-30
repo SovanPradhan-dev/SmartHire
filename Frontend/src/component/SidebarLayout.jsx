@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Footer from "./footer.jsx";
+import { getUser } from "../services/session";
 
 const SECTION_LABELS = {
   "/quiz": "Quiz",
@@ -18,13 +19,7 @@ export default function SidebarLayout({ children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  let user = null;
-  try {
-    user = JSON.parse(localStorage.getItem("user") || "null");
-  } catch {
-    user = null;
-  }
-
+  const user = getUser();
   const sectionLabel = SECTION_LABELS[pathname] || "SmartHire";
   const initial = user?.username?.charAt(0)?.toUpperCase() || "U";
 
