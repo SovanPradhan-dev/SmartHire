@@ -33,7 +33,7 @@ const AuthCallback = () => {
       .get(`${(import.meta.env.VITE_BACKEND_URL || "http://localhost:3000").replace(/\/$/, "")}/user/profile`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      .then((res) => {
+      .then((res) => { 
         saveSession(token, { ...res.data, token });
         navigate("/", { replace: true });
       })
