@@ -4,7 +4,8 @@
     "dev": "nodemon app.js"
   },
   "dependencies": {
-    "jwt-decode": "^4.0.0"
+    "jwt-decode": "^4.0.0",
+    "nodemon": "^3.1.15"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"
