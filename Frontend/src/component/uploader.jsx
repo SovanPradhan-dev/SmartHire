@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { matchCVJD } from "../services/api";
-import { QUESTION_GENERATION_SERVICE_URL } from "../services/api";
+import { matchCVJD, generateQuestions } from "../services/api";
 
 function UploadPage() {
   const [resumeText, setResumeText] = useState("");
@@ -31,8 +30,15 @@ function UploadPage() {
     try {
       setLoading(true);
       const res = await matchCVJD(formData);
+      // Question generation is optional: its failure must not discard a successful match.
+      try {
+        await generateQuestions(formData);
+      } catch (qErr) {
+        console.error("Question generation failed:", qErr);
+      }
       navigate("/result", { state: res.data });
     } catch (err) {
+      console.error("Error matching CV and JD:", err);
       alert("Error matching CV and JD");
     } finally {
       setLoading(false);

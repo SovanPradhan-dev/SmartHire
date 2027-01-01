@@ -8,7 +8,7 @@ match_bp = Blueprint("match", __name__)
 
 @match_bp.route("/match", methods=["POST"])
 def match_cv_jd():
-    print("🔥 MATCH API CALLED")
+    print("MATCH API CALLED")
 
     try:
         resume_text = request.form.get("resume_text", "")
@@ -17,16 +17,16 @@ def match_cv_jd():
         resume_file = request.files.get("resume")
         jd_file = request.files.get("jd")
 
-        print("📄 Resume file:", resume_file.filename if resume_file else None)
-        print("📄 JD file:", jd_file.filename if jd_file else None)
+        print("Resume file:", resume_file.filename if resume_file else None)
+        print("JD file:", jd_file.filename if jd_file else None)
 
         if resume_file:
             resume_text = extract_text(resume_file)
         if jd_file:
             jd_text = extract_text(jd_file)
 
-        print("📝 Resume text length:", len(resume_text))
-        print("📝 JD text length:", len(jd_text))
+        print("Resume text length:", len(resume_text))
+        print("JD text length:", len(jd_text))
 
         if not resume_text.strip() or not jd_text.strip():
             return jsonify({"error": "Empty resume or JD text"}), 400
